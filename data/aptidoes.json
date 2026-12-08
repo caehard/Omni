@@ -1,150 +1,174 @@
 {
  "versao": 1,
- "observacao": "Aptidões com 'especializavel' = true podem ter níveis diferentes por especialização (ex.: Armamento (Espadas)). Aptidão parcial = metade do nível, arredondado para baixo.",
+ "observacao": "Aptidões com 'especializavel' = true podem ter níveis diferentes por especialização (ex.: Armamento (Espadas)). Aptidão parcial = metade do nível, arredondado para baixo. atributoSugerido: só o padrão do botão de teste na ficha (o livro não prende aptidão a atributo; pendência P2).",
  "aptidoes": [
   {
    "id": "artes",
    "nome": "Artes",
    "especializavel": true,
-   "descricao": "Conhecimento e prática em uma forma de arte específica (pintura, escultura, dança, teatro)."
+   "descricao": "Conhecimento e prática em uma forma de arte específica (pintura, escultura, dança, teatro).",
+   "atributoSugerido": "destreza"
   },
   {
    "id": "armamento",
    "nome": "Armamento",
    "especializavel": true,
-   "descricao": "Experiência prática e tática no uso de um tipo de arma ou armadura."
+   "descricao": "Experiência prática e tática no uso de um tipo de arma ou armadura.",
+   "atributoSugerido": "forca"
   },
   {
    "id": "acrobacia",
    "nome": "Acrobacia",
    "especializavel": false,
-   "descricao": "Movimentos ágeis e evasivos."
+   "descricao": "Movimentos ágeis e evasivos.",
+   "atributoSugerido": "destreza"
   },
   {
    "id": "furtividade",
    "nome": "Furtividade",
    "especializavel": false,
-   "descricao": "Mover-se silenciosamente e evitar ser notado."
+   "descricao": "Mover-se silenciosamente e evitar ser notado.",
+   "atributoSugerido": "destreza"
   },
   {
    "id": "prestidigitacao",
    "nome": "Prestidigitação",
    "especializavel": false,
-   "descricao": "Destreza manual com pequenos objetos: truques, falsificação, pequenos furtos."
+   "descricao": "Destreza manual com pequenos objetos: truques, falsificação, pequenos furtos.",
+   "atributoSugerido": "destreza"
   },
   {
    "id": "literatura-historia-religiao",
    "nome": "Literatura / História / Religião",
    "especializavel": false,
-   "descricao": "Tradições, textos sagrados ou históricos, mitos e narrativas."
+   "descricao": "Tradições, textos sagrados ou históricos, mitos e narrativas.",
+   "atributoSugerido": "raciocinio"
   },
   {
    "id": "medicina-humana",
    "nome": "Medicina Humana",
    "especializavel": false,
-   "descricao": "Corpo humano, diagnóstico, primeiros socorros e tratamentos."
+   "descricao": "Corpo humano, diagnóstico, primeiros socorros e tratamentos.",
+   "atributoSugerido": "raciocinio"
   },
   {
    "id": "aritmetica",
    "nome": "Aritmética",
    "especializavel": false,
-   "descricao": "Matemática básica e avançada."
+   "descricao": "Matemática básica e avançada.",
+   "atributoSugerido": "raciocinio"
   },
   {
    "id": "conhecimento-animal",
    "nome": "Conhecimento Animal",
    "especializavel": false,
-   "descricao": "Comportamento, fisiologia e hábitos de animais."
+   "descricao": "Comportamento, fisiologia e hábitos de animais.",
+   "atributoSugerido": "instinto"
   },
   {
    "id": "tecnologia",
    "nome": "Tecnologia",
    "especializavel": false,
-   "descricao": "Compreensão e uso de dispositivos tecnológicos do mundo."
+   "descricao": "Compreensão e uso de dispositivos tecnológicos do mundo.",
+   "atributoSugerido": "raciocinio"
   },
   {
    "id": "misticismo",
    "nome": "Misticismo",
    "especializavel": true,
-   "descricao": "Fenômenos esotéricos, tradições ocultas e manifestações mágicas."
+   "descricao": "Fenômenos esotéricos, tradições ocultas e manifestações mágicas.",
+   "atributoSugerido": "raciocinio"
   },
   {
    "id": "percepcao",
    "nome": "Percepção",
    "especializavel": false,
-   "descricao": "Atenção ativa e vigilância em relação ao ambiente."
+   "descricao": "Atenção ativa e vigilância em relação ao ambiente.",
+   "atributoSugerido": "instinto"
   },
   {
    "id": "intimidacao",
    "nome": "Intimidação",
    "especializavel": false,
-   "descricao": "Influência por meio do medo, imposição ou presença."
+   "descricao": "Influência por meio do medo, imposição ou presença.",
+   "atributoSugerido": "instinto"
   },
   {
    "id": "empatia",
    "nome": "Empatia",
    "especializavel": false,
-   "descricao": "Sensibilidade emocional; perceber intenções e confortar."
+   "descricao": "Sensibilidade emocional; perceber intenções e confortar.",
+   "atributoSugerido": "instinto"
   },
   {
    "id": "conducao",
    "nome": "Condução",
    "especializavel": true,
-   "descricao": "Guiar meios de transporte e se orientar em viagens."
+   "descricao": "Guiar meios de transporte e se orientar em viagens.",
+   "atributoSugerido": "destreza"
   },
   {
    "id": "investigacao",
    "nome": "Investigação",
    "especializavel": false,
-   "descricao": "Análise lógica de pistas para formular conclusões."
+   "descricao": "Análise lógica de pistas para formular conclusões.",
+   "atributoSugerido": "raciocinio"
   },
   {
    "id": "venenos",
    "nome": "Venenos",
    "especializavel": false,
-   "descricao": "Conhecimento teórico e prático sobre substâncias tóxicas."
+   "descricao": "Conhecimento teórico e prático sobre substâncias tóxicas.",
+   "atributoSugerido": "raciocinio"
   },
   {
    "id": "resistencia-a-condicoes",
    "nome": "Resistência a Condições",
    "especializavel": false,
-   "descricao": "Suportar drogas, venenos, doenças ou condições adversas."
+   "descricao": "Suportar drogas, venenos, doenças ou condições adversas.",
+   "atributoSugerido": "vitalidade"
   },
   {
    "id": "esportes",
    "nome": "Esportes",
    "especializavel": true,
-   "descricao": "Talento físico e técnico em modalidades esportivas."
+   "descricao": "Talento físico e técnico em modalidades esportivas.",
+   "atributoSugerido": "forca"
   },
   {
    "id": "idiomas",
    "nome": "Idiomas",
    "especializavel": true,
-   "descricao": "Domínio de línguas. Idioma nativo começa no nível 3."
+   "descricao": "Domínio de línguas. Idioma nativo começa no nível 3.",
+   "atributoSugerido": "raciocinio"
   },
   {
    "id": "charme",
    "nome": "Charme",
    "especializavel": false,
-   "descricao": "Cativar, atrair ou influenciar pela aparência e carisma."
+   "descricao": "Cativar, atrair ou influenciar pela aparência e carisma.",
+   "atributoSugerido": "instinto"
   },
   {
    "id": "diplomacia",
    "nome": "Diplomacia",
    "especializavel": false,
-   "descricao": "Negociação, etiqueta e trato político."
+   "descricao": "Negociação, etiqueta e trato político.",
+   "atributoSugerido": "raciocinio"
   },
   {
    "id": "expressao",
    "nome": "Expressão",
    "especializavel": false,
-   "descricao": "Comunicar emoções, ideias ou intenções com impacto."
+   "descricao": "Comunicar emoções, ideias ou intenções com impacto.",
+   "atributoSugerido": "instinto"
   },
   {
    "id": "kits",
    "nome": "Kits",
    "especializavel": true,
-   "descricao": "Experiência prática com kits de ferramentas específicos."
+   "descricao": "Experiência prática com kits de ferramentas específicos.",
+   "atributoSugerido": "destreza"
   }
  ],
  "magicas": [

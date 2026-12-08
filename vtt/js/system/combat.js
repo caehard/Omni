@@ -121,8 +121,10 @@ export function deathRoll(actor, ajudaMedicina = 0) {
   const base = rollBase(actor, 'vitalidade');
   const apt = s.aptidoes.find(a => a.id === 'resistencia-a-condicoes');
   const consist = s.habilidades.some(h => h.ref === 'humana-vontade-imortal');
-  const result = rollPool({ ...base, nd: 1, maestria: num(apt?.nivel) + num(ajudaMedicina) });
-  const msgs = [];
+  const ajuda = num(ajudaMedicina) || num(r.ajudaMedicina); // alguém tentou estabilizar (Medicina vira maestria)
+  r.ajudaMedicina = 0;
+  const result = rollPool({ ...base, nd: 1, maestria: num(apt?.nivel) + ajuda });
+  const msgs = ajuda ? [`Ajuda para estabilizar: Maestria(+${ajuda}).`] : [];
   r.sucessosMorte = num(r.sucessosMorte) + result.successes;
   if (result.successes === 0) { s.condicoes.inconsciente = 1; msgs.push('Nenhum sucesso: fica <b>inconsciente</b>.'); }
   if (num(r.sucessosMorte) >= num(r.grauMorte)) {
@@ -175,7 +177,7 @@ export function processRoundStart(combatant, actor) {
     s.combate.penalidadeCriticos = crit;
     msgs.push(`Usou ${crit} ponto(s) crítico(s): <b>+1 Cansaço</b> e −${crit} PT nesta rodada.`);
   } else s.combate.penalidadeCriticos = 0;
-  combatant.acoes = 0; combatant.ptGastos = 0; combatant.criticosUsados = 0;
+  combatant.acoes = 0; combatant.ptGastos = 0; combatant.criticosUsados = 0; combatant.movs = 0;
 
   // conjuração (recupera, menos cicatrizes arcanas)
   const cic = num(c['cicatriz-arcana']);

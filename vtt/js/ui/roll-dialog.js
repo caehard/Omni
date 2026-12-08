@@ -1,9 +1,10 @@
 // Diálogo de rolagem: Teste ou Disputa de um atributo, com aptidão, ND, NS e modificadores.
 import { CONFIG } from '../system/config.js';
-import { rollBase, autoPenalties, aptidaoLabel, prepareDerived, ATTRS } from '../system/actor.js';
+import { rollBase, autoPenalties, aptidaoLabel, prepareDerived, ATTRS, contextoDaAptidao } from '../system/actor.js';
 import { rollPool } from '../system/dice.js';
-import { state, getActor, isGM } from '../core/store.js';
-import { makeWindow, esc } from './dom.js';
+import { state, getActor, isGM, ownsActor, update } from '../core/store.js';
+import { makeWindow, esc, toast } from './dom.js';
+import { atalhosPadrao } from '../system/acoes.js';
 import { post } from './chat.js';
 
 /**
@@ -48,6 +49,7 @@ export function openRollDialog(actorId, preset = {}) {
     <div class="row full"><label>Quem vê <select name="visivel">
         <option value="todos">Todos</option>
         <option value="mestre" ${preset.oculta || actor.oculto ? 'selected' : ''}>Só o mestre${isGM() ? ' (rolagem secreta)' : ' (e eu)'}</option></select></label>
+      ${ownsActor(actor) ? '<button type="button" data-atalho title="Guarda esta rolagem (com tudo o que está configurado) na barra de ações rápidas e na aba Ações">☆ Atalho</button>' : ''}
       <button type="submit" class="primary">Rolar</button></div>
   </form>`;
 
@@ -60,7 +62,8 @@ export function openRollDialog(actorId, preset = {}) {
     let aptLvl = ap ? Number(ap.nivel) || 0 : 0;
     if (f.parcial.checked) aptLvl = Math.floor(aptLvl / 2);
     const exig = Number(f.aptExigida.value) || 0;
-    const auto = autoPenalties(actor, base.dom);
+    const ctxApt = ap ? contextoDaAptidao(ap.id) : [];
+    const auto = autoPenalties(actor, base.dom, [...(preset.contexto || []), ...ctxApt]);
     const desvAptidao = Math.max(0, exig - aptLvl);
     // Manuseio só se aplica com a aptidão mínima
     const manuseio = desvAptidao > 0 ? 0 : Number(f.maestriaExtra.value) || 0;
@@ -69,7 +72,7 @@ export function openRollDialog(actorId, preset = {}) {
     return {
       base, ap, aptLvl, exig, desvAptidao, auto, tipo, extra,
       maestria: aptLvl + manuseio,
-      vantagem: Number(f.vantagem.value) || 0,
+      vantagem: (Number(f.vantagem.value) || 0) + auto.vantagem,
       desvantagem: (Number(f.desvantagem.value) || 0) + desvAptidao + auto.desvantagem,
       nd: Math.max(1, Number(f.nd.value) || 1),
       ns: tipo === 'teste' ? Number(f.ns.value) || 0 : null,
@@ -91,6 +94,21 @@ export function openRollDialog(actorId, preset = {}) {
   };
   f.addEventListener('input', preview);
   preview();
+
+  w.body.querySelector('[data-atalho]')?.addEventListener('click', () => {
+    const c = calc();
+    const nome = (f.titulo.value.trim() || `${CONFIG.sistema.atributos[c.base.attr].nome}${c.ap ? ' + ' + aptidaoLabel(c.ap) : ''}`).slice(0, 60);
+    const salvo = { id: 'custom:' + Math.random().toString(36).slice(2, 9), nome, preset: {
+      titulo: f.titulo.value.trim(), attr: c.base.attr, aptIndex: f.apt.value, tipo: c.tipo, nd: c.nd, ns: Number(f.ns.value) || 0,
+      aptExigida: c.exig, manuseio: Number(f.maestriaExtra.value) || 0, vantagem: Number(f.vantagem.value) || 0,
+      desvantagem: Number(f.desvantagem.value) || 0, extra: f.extra.value, contexto: preset.contexto || [] } };
+    update(() => {
+      const s = actor.system;
+      if (!Array.isArray(s.atalhos)) s.atalhos = atalhosPadrao(actor);
+      s.atalhos.push(salvo);
+    });
+    toast(`Atalho “${nome}” salvo na barra de ações.`);
+  });
 
   f.addEventListener('submit', e => {
     e.preventDefault();

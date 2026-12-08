@@ -46,7 +46,12 @@ Este arquivo registra as **decisões já tomadas** sobre contradições do livro
 
 ## ❓ Pendências
 
-Nenhuma pendência de regra aberta.
+Abertas pela automação da ficha (aba Ações); o TTS já usa a opção marcada como provisória até o autor decidir.
+
+| # | Tema | Dúvida | Opções | Provisório no TTS |
+|---|---|---|---|---|
+| P2 | Atributo de cada aptidão | O livro não prende aptidão a atributo (o jogador escolhe). Para os botões de teste da aba Ações é preciso um padrão | **A)** manter um atributo sugerido por aptidão (editável no diálogo de rolagem) · **B)** o botão sempre pergunta o atributo · **C)** o autor define uma tabela oficial no livro | **A**: campo `atributoSugerido` em `data/aptidoes.json` (ex.: Percepção → Instinto, Furtividade → Destreza, Esportes → Força); aptidões mágicas → Potência |
+| P3 | Tipo do dano de queda | 2.3 diz “dano do tipo impacto”, mas “Impacto” não é um tipo de dano (é atributo da arma) | **A)** Contundente · **B)** dano “puro” (ignora Absorção, só Resistência Geral) · **C)** criar o tipo Impacto | **A**: Contundente (Absorção física e contundente se aplicam) |
 
 ### Adiado pelo autor
 - Magias (“Pacotes > Magias”; tipos Mahi, Logi e Centi).

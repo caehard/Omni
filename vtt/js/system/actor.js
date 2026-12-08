@@ -193,19 +193,31 @@ export function rollBase(actor, attr) {
   };
 }
 
-/** Desvantagem automática por condições e cansaço. */
-export function autoPenalties(actor, dom) {
-  const s = actor.system, list = [];
-  let desv = 0;
+/**
+ * Vantagem/desvantagem automática por condições e cansaço (2.3 Cansaço, 2.6 Condições).
+ * contexto: 'reacao' (esquiva/bloqueio), 'ataque', 'percepcao', 'furtividade', 'visao'.
+ */
+export function autoPenalties(actor, dom, contexto = []) {
+  const s = actor.system, c = s.condicoes || {}, list = [];
+  const tem = k => contexto.includes(k);
+  let desv = 0, vant = 0;
   const cans = fatigueForPenalties(actor);
   if (cans >= 4) { desv += 1; list.push('Cansaço 4+'); }
-  if (s.condicoes.atordoado || cans >= 5 || num(s.condicoes.aterrorizado) === 3) {
+  if (c.atordoado || cans >= 5 || num(c.aterrorizado) === 3) {
     desv += 1; list.push('Atordoado');
   }
-  const terror = num(s.condicoes.aterrorizado);
+  const terror = num(c.aterrorizado);
   if (terror >= 2 || (terror === 1 && dom === 'mental')) { desv += 1; list.push(`Aterrorizado(${terror})`); }
-  return { desvantagem: desv, motivos: list };
+  if (c.distraido && (tem('reacao') || tem('percepcao'))) { desv += 1; list.push('Distraído'); }
+  if (num(c.restringido) >= 2 && (tem('reacao') || tem('ataque'))) { desv += 1; list.push(`Restringido(${num(c.restringido)})`); }
+  if (c.deitado !== undefined && tem('furtividade')) { vant += 1; list.push('Deitado: Vantagem(1)'); }
+  const cego = num(c.cego);
+  if (cego && (tem('visao') || tem('percepcao'))) { const n = cego >= 3 ? 2 : 1; desv += n; list.push(`Cego(${cego})`); }
+  return { desvantagem: desv, vantagem: vant, motivos: list };
 }
+
+/** Contexto de condição de uma rolagem de aptidão (percepção, furtividade). */
+export const contextoDaAptidao = id => (id === 'percepcao' ? ['percepcao'] : id === 'furtividade' ? ['furtividade'] : []);
 
 // ---------- utilidades ----------
 function deepMerge(target, src) {

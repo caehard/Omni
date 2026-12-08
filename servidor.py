@@ -368,6 +368,11 @@ def pode(estado, jogador, op):
             return dela and p[2] in ('roll', 'rev')
         return False
     if raiz == 'atores':
+        if t == 'set' and len(p) == 5 and _eh_obj(p[1]) and p[2:] == ['system', 'recursos', 'ajudaMedicina']:
+            # "Estabilizar" (2.3): qualquer um pode ajudar quem está nas portas da morte
+            a = _achar_id(estado.get('atores'), 'id', p[1].get('id'))
+            rec = ((a or {}).get('system') or {}).get('recursos') or {}
+            return bool(rec.get('portasDaMorte')) and not rec.get('morto') and isinstance(op.get('value'), int) and 0 <= op['value'] <= 5
         if t == 'ins' and len(p) == 1 and _eh_obj(op.get('value')):
             v = op['value']
             return jogador in (v.get('donos') or []) and not v.get('oculto')

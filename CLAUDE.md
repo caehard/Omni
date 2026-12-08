@@ -5,7 +5,7 @@ Sistema de RPG **autoral** (em testes) + **mesa virtual própria ("TTS")** para 
 ## Regras de trabalho (pedidas pelo autor)
 
 1. **Toda mudança deve ser commitada e enviada** para `https://github.com/caehard/Omni` (branch `main`). Mensagens de commit em português.
-2. **Em caso de dúvida sobre regras, pergunte ao autor antes de assumir.** O livro tem contradições conhecidas. Registre decisões e pendências em [`docs/pendencias.md`](docs/pendencias.md) (decisões D1–D37 até agora; nenhuma pendência aberta).
+2. **Em caso de dúvida sobre regras, pergunte ao autor antes de assumir.** O livro tem contradições conhecidas. Registre decisões e pendências em [`docs/pendencias.md`](docs/pendencias.md) (decisões D1–D37 até agora; pendências abertas P2 e P3).
 3. Ao propor opções de regra, ofereça alternativas concretas (o autor escolhe).
 
 ## Estrutura
@@ -19,6 +19,8 @@ Sistema de RPG **autoral** (em testes) + **mesa virtual própria ("TTS")** para 
 | `vtt/` | Protótipo do TTS: HTML/CSS/JS puro (ES modules), sem build |
 | `vtt/js/system/` | Lógica de regras, independente da UI (`dice.js`, `actor.js`, `combat.js`, `config.js`) — pensada para portar ao Foundry VTT |
 | `vtt/js/ui/` | Interface (ficha, chat, diálogo de rolagem, mapa, painel lateral) |
+| `vtt/js/system/acoes.js` · `ui/acoes.js` · `ui/quickbar.js` | Ações automatizadas do livro (puro/testado: `listarAcoes`, `atalhosPadrao`, queda, cabeça danificada, desarme) · execução de cada ação (ataque e variações, bloqueio, esquiva, desarmar, agarrar, mover, morte, estabilizar, queda, conjurar) · barra de ações rápidas no mapa (teclas 1–9). Atalhos do personagem em `system.atalhos` (ids ou `{id:'custom:…', nome, preset}`) |
+| `vtt/js/ui/sheet.js` | Ficha em formato de app: cabeçalho fixo (barras, contadores, etiquetas) + abas Ações/Atributos/Equipamento/Habilidades/Poderes/Dados. CSS usa container queries (`@container ficha`), não a largura da tela |
 | `vtt/js/core/store.js` | Estado único (`state`, compartilhado) + `local` (só deste jogador: alvo, cena vista). `scene()` = cena mostrada. `migrate()` converte mesas antigas (v1 `cena` → v2 `cenas[]` + `cenaAtiva`). Offline salva em localStorage; online chama o hook de sincronização |
 | `vtt/js/core/history.js` | Ctrl+Z/Ctrl+Y: guarda as operações inversas das mudanças locais (não do chat nem dos outros jogadores) |
 | `vtt/js/ui/board.js` | Mapa: tokens com `tamanho` 1–4, seleção (caixa/Shift), arrasto em grupo, ping (evento passageiro `/evento`), zonas |
@@ -37,8 +39,9 @@ Sistema de RPG **autoral** (em testes) + **mesa virtual própria ("TTS")** para 
 | `vtt/js/ui/library.js` · `token-maker.js` · `generator.js` · `music.js` | Abas **Biblioteca** (todos; `state.biblioteca[]`, seções Imagens/Personagens/Músicas/Outros, janela do item com mostrar a todos = evento `mostrar`, mapa, retrato, token, gerador) · **Criação de token** (`desenharToken`, PNG transparente; `ator.token` é desenhado inteiro no mapa) · **Gerador de imagens** (só mestre) · música para todos (`state.musica`, volume por jogador) |
 | `tools/instalar-gerador.ps1` | Baixa ComfyUI portátil + ComfyUI-GGUF + modelos (~37 GB em `~/Omni-Gerador`) e grava `gerador.local.json` |
 | `tools/testar_gerador.py` | Testes do gerador e da biblioteca com um **ComfyUI de mentira** (fluxos, fila → biblioteca oculta, referências enviadas, erros legíveis, arquivos/Range/tipos recusados, permissões) — 15 passando |
-| `vtt/tests/` | `index.html`: regras, sincronização, cenas, desfazer, permissões, filtro de HTML, geometria de áreas/névoa, texto do gerador, desenho do token (169 passando) · `multiplayer.html`: dois mestres + um jogador (`?como=jogador&jid=`) em iframes, com cliques e arrastos sintéticos (36 passando, precisa do servidor; usa `window.omni`) · casos JS/Python em `sync-casos.json` e `diff-casos.json` |
-| `tools/testar_servidor.py` | Testes do servidor (operações, diff, vista do jogador, névoa, desenhos, permissões, papéis via túnel/chave, protocolo, arquivos bloqueados) — 19 passando |
+| `vtt/tests/` | `index.html`: regras, sincronização, cenas, desfazer, permissões, filtro de HTML, geometria de áreas/névoa, texto do gerador, desenho do token, ações da ficha (196 passando) · `multiplayer.html`: dois mestres + um jogador (`?como=jogador&jid=`) em iframes, com cliques e arrastos sintéticos (36 passando, precisa do servidor; usa `window.omni`) · casos JS/Python em `sync-casos.json` e `diff-casos.json` |
+| `tools/testar_servidor.py` | Testes do servidor (operações, diff, vista do jogador, névoa, desenhos, permissões, papéis via túnel/chave, protocolo, arquivos bloqueados, estabilizar alheio) — 20 passando |
+| `tools/rodar_testes.py` · `tools/navegador.py` | Roda todos os testes (Python + navegador + multiplayer + modo local) com o Edge sem tela · cliente CDP mínimo (stdlib) para testes e capturas de tela (`Navegador(url, largura, altura, celular=False)`) |
 | `tools/extrair_habilidades.py` | Livro (cap. 08) → `data/habilidades.json`. Rode após editar habilidades |
 | `tools/equipamentos.py` | Valida `data/equipamentos.json` pelos pontos de criação e regenera a tabela do livro (cap. 04, entre marcadores). Rode após editar equipamentos |
 | `original/` | `.docx` V4 original e ficha antiga em PDF (não editar) |
@@ -49,6 +52,7 @@ Sistema de RPG **autoral** (em testes) + **mesa virtual própria ("TTS")** para 
 ./serve.sh   # ou: python servidor.py  (Windows: serve.bat)
 python tools/testar_servidor.py
 python tools/testar_gerador.py
+python tools/rodar_testes.py   # tudo, inclusive navegador e multiplayer
 ```
 - TTS: http://localhost:8000/vtt/ · Testes: /vtt/tests/ e /vtt/tests/multiplayer.html
 - Com `python -m http.server` o TTS roda em modo local (sem `/api/ping` → sem multiplayer).
@@ -70,13 +74,13 @@ python tools/testar_gerador.py
 - **Multiplayer por link** (2026-11-24): `servidor.py` + SSE/POST, várias mesas (`?mesa=`), nome do jogador, presença, convite, reconexão. Alvo é por jogador.
 - **Jogar online + papéis** (2026-11-24): `jogar-online.bat` abre túnel cloudflared e mostra o link; mestre × jogador com permissões conferidas no servidor (donos das fichas via 🔑, fichas/tokens ocultos, `permissao` ver/nenhum, estimativa de vida, sussurros `/s`, `/m`, rolagem secreta `/gr`), link de co-mestre, “ver como jogador”, HTML do chat filtrado. Identidade do jogador = `omni-jogador-id` no localStorage.
 - **Pesquisa de diferenciais** (pedido do autor): o que mais se elogia em VTTs — entrar por link sem conta (Owlbear), desenho tipo quadro branco e névoa de guerra (lista “mínimo” dos fóruns), dados animados (Dice So Nice, módulo muito instalado no Foundry), régua ao arrastar (Drag Ruler), música/ambiente (Alchemy).
-- **Nenhuma pendência de regra aberta.** Adiados pelo autor: magias (tipos Mahi/Logi/Centi), Investigação e Exploração, Uso de Classes, Cidades.
+- **Pendências abertas: P2** (atributo sugerido por aptidão) e **P3** (dano de queda “impacto” → Contundente), com o provisório já no TTS. Adiados pelo autor: magias (tipos Mahi/Logi/Centi), Investigação e Exploração, Uso de Classes, Cidades.
 
 - **Melhorias do VTT** (pedido do autor: ficar “fluido e completo como Roll20/Foundry”, mantendo o visual atual refinado). Plano em 4 pacotes, nesta ordem:
   1. ✅ Mapa e tokens: cenas, tamanhos, menu do token, ícones de condição, seleção múltipla, ping, desfazer.
   2. ✅ Desenho e medição: quadro branco, áreas de efeito (tamanho em zonas, atingidos), régua com vários pontos compartilhada.
   3. ✅ Mestre × jogador e névoa: papéis, donos, ocultos, sussurros, rolagens secretas, névoa (servidor filtra por jogador).
-  4. Fluxo de jogo: ✅ dados animados. Falta: barra de ações rápidas, turno ativo destacado, diário/handouts, música ambiente.
+  4. Fluxo de jogo: ✅ dados animados, ✅ música, ✅ barra de ações rápidas (com a aba Ações). Falta: turno ativo destacado, diário/handouts.
 - **Biblioteca + gerador de imagens local** (2026-11-24, pedido do autor): aba Biblioteca (todos) com Criação de token; aba Gerador de imagens (mestre) com 3 modos calibrados; ComfyUI instalado em `C:\Users\caean\Omni-Gerador` (RTX 3060 12 GB, 16 GB RAM). Testado de verdade: SDXL ~10 s por imagem (1ª ~30 s); Qwen com 2 personagens + cenário ~3,3 min (1ª da sessão ~13,5 min: 16 GB de RAM não comportam o Qwen 12,8 GB + leitor 9,4 GB juntos, o Windows usa o disco). Personagens saem fiéis às ilustrações.
 - **D37** (era P1): zona → blocos usa sempre o limite de cima (C 0, D 1, L 3, ML 7, EL 15). A ferramenta de área tem o tamanho em zona (`fixedArea` em `ui/layers.js`) ou livre.
 

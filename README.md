@@ -15,7 +15,7 @@ O Omni é um sistema de parada de dados: rola-se **Atributo + 1** dados, cujo ti
 | [`vtt/`](vtt/) | Protótipo da mesa virtual (HTML + CSS + JavaScript puro, sem instalação) |
 | [`servidor.py`](servidor.py) | Servidor da mesa: serve o TTS e sincroniza a mesa entre os jogadores (só biblioteca padrão do Python) |
 | [`gerador.py`](gerador.py) | Ponte entre a mesa e o gerador de imagens local (ComfyUI) |
-| [`tools/`](tools/) | Scripts de manutenção: `extrair_habilidades.py` (livro → `data/habilidades.json`), `equipamentos.py` (valida armas/armaduras pelos pontos de criação e regenera a tabela do livro) e `testar_servidor.py` (testes do servidor) |
+| [`tools/`](tools/) | Scripts de manutenção: `extrair_habilidades.py` (livro → `data/habilidades.json`), `equipamentos.py` (valida armas/armaduras pelos pontos de criação e regenera a tabela do livro) `testar_servidor.py` (testes do servidor), `rodar_testes.py` (roda **todos** os testes, inclusive os do navegador, sem abrir janela) e `navegador.py` (Edge/Chrome sem tela, para testes e capturas) |
 | [`original/`](original/) | Arquivos originais (livro `.docx` V4 e ficha antiga em PDF) |
 
 ## Como rodar o TTS
@@ -31,6 +31,7 @@ jogar-online.bat      # Windows, com link pela internet (ou: python servidor.py 
 Abra **http://localhost:8000/vtt/**. Na primeira vez, uma mesa de exemplo é criada.
 Testes: **/vtt/tests/** (regras e sincronização) e **/vtt/tests/multiplayer.html** (duas mesas abertas conversando);
 o servidor tem os seus em `python tools/testar_servidor.py` e o gerador/biblioteca em `python tools/testar_gerador.py` (com um ComfyUI de mentira).
+Para rodar tudo de uma vez (inclusive os do navegador, com o Edge sem tela): `python tools/rodar_testes.py`.
 
 > Abrir o `index.html` direto pelo arquivo (`file://`) não funciona: o navegador bloqueia o carregamento dos módulos e dos JSON.
 > Servido por `python -m http.server`, o TTS funciona como antes, só neste navegador (sem multiplayer).
@@ -102,6 +103,9 @@ Toda mudança passa por `store.update()`. O cliente compara o estado com a últi
 - **Fichas** de personagens e NPCs com todas as estatísticas derivadas calculadas (Vida, Sanidade, Pontos de Tempo, Evasão, Resistências, Pontos Especiais, Conjuração, Slots, Pontos Heroicos, nível e categoria pelos pontos de progressão) e avisos de limite por categoria.
 - **Rolagens** de Teste e Disputa: dado pelo domínio, ND/NS, aptidão (inclusive parcial e teste de aptidão), Maestria distribuída automaticamente, Manuseio, Vantagem/Desvantagem, dados Extra, penalidades automáticas de cansaço e condições. No chat: **Ponto Heroico** em críticos, **Virtude** e **Falha**.
 - **Ataque, bloqueio e esquiva** a partir das armas da ficha (dano = sucessos × Impacto + Brutal; ND = Evasão do alvo marcado no mapa; Desvantagem por zona em armas de Distância).
+- **Ficha em formato de aplicativo**: cabeçalho fixo com vida/sanidade em barras e contadores (−/+), condições em etiquetas, e abas Ações · Atributos · Equipamento · Habilidades · Poderes · Dados e notas. No celular a janela ocupa a tela toda.
+- **Aba Ações** (o livro automatizado seção a seção): ataque normal, de precisão (ND −1) e de extrema precisão (ND −2), bloqueio, esquiva, empurrão, desarmar (Antidesarme), agarrar (vira Restringido), ação improvisada, movimento (Longe, depois Distante), agir primeiro, salto, **queda** (dano por metro, teste de Destreza que reduz), **rolagem de morte**, **estabilizar** um aliado (Medicina vira maestria na próxima rolagem dele), cabeça danificada, venenos, doenças, ataques psicológicos, noite em claro, conjurar e um teste para cada aptidão e atributo. Condições entram sozinhas como Vantagem/Desvantagem quando se aplicam (Distraído em reações, Restringido em ataques, Cego em percepção, Deitado em furtividade).
+- **Atalhos por personagem**: ☆ fixa uma ação na **barra de ações rápidas** do mapa (aparece com o token selecionado — ou, para o jogador, com o seu personagem — e as teclas 1–9 disparam). Sem escolha, a barra mostra os ataques, um bloqueio, esquiva, poderes e Percepção. No diálogo de rolagem, **☆ Atalho** salva uma rolagem montada à mão.
 - **Catálogo** de 46 armas e 12 armaduras; armaduras equipadas aplicam absorção (valor fixo) e imobilidade.
 - **Dano/cura/sanidade** com Resistência e Absorção por tipo, 50% da vida, Portas da Morte, grau de morte, Letal → Sangramento, Concentração.
 - **Combate**: rodadas com duração, custo crescente de ação, Pontos Críticos, cansaço, sangramento, combustão, cicatrizes arcanas, recuperação de conjuração e rolagens de morte automáticas.
@@ -132,6 +136,6 @@ A lógica de regras (`vtt/js/system/`) não depende da interface, então poderá
 
 ## Próximos passos sugeridos
 
-1. Visão de jogador × mestre (fichas e tokens ocultos, permissões por ficha).
+1. Turno ativo destacado, diário/handouts.
 2. Catálogo de magias (quando o sistema de magias estiver pronto).
 3. Portar para o Foundry VTT.

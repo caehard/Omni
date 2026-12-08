@@ -147,6 +147,19 @@ class Papeis(unittest.TestCase):
         servidor.pode(e, 'ana', op)
         self.assertEqual(op['value']['de'], 'ana')  # o servidor corrige o autor da mensagem
 
+    def test_estabilizar_alheio(self):
+        """2.3: qualquer jogador pode estabilizar (ajudaMedicina) quem está nas portas da morte, e só isso."""
+        e = mesa_exemplo()
+        op = lambda v, campo='ajudaMedicina': {'op': 'set', 'path': ['atores', {'id': 'npc'}, 'system', 'recursos', campo], 'value': v}
+        self.assertFalse(servidor.pode(e, 'ana', op(2)))  # ainda não está morrendo
+        e['atores'][1]['system']['recursos']['portasDaMorte'] = True
+        self.assertTrue(servidor.pode(e, 'ana', op(2)))
+        self.assertFalse(servidor.pode(e, 'ana', op(9)))  # fora do limite
+        self.assertFalse(servidor.pode(e, 'ana', op('2')))
+        self.assertFalse(servidor.pode(e, 'ana', op(0, 'vida')))  # outros recursos continuam do dono
+        e['atores'][1]['system']['recursos']['morto'] = True
+        self.assertFalse(servidor.pode(e, 'ana', op(2)))
+
     def test_nevoa_esconde_tokens_alheios(self):
         e = mesa_exemplo()
         e['cenas'][0]['nevoa'] = {'ativa': True, 'revelado': {'5,1': 1}}

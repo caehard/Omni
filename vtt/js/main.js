@@ -11,6 +11,7 @@ import { initChat, postText, postSystem } from './ui/chat.js';
 import { initBoard, centerView, focusView, worldToScreen, getView, getSelection, selectTokens, redraw } from './ui/board.js';
 import { initTools, setTool, refreshPalette } from './ui/tools.js';
 import { initDiceTray } from './ui/dice-tray.js';
+import { initQuickbar } from './ui/quickbar.js';
 import { initSidebar, newActor } from './ui/sidebar.js';
 import { openSheet } from './ui/sheet.js';
 import { makeWindow, toast, downloadFile, pickFile, readFile, esc } from './ui/dom.js';
@@ -43,6 +44,7 @@ async function boot() {
   initTokenHud(document.querySelector('.board-wrap'), { onOpenSheet: openSheet });
   initTools(document.querySelector('.board-wrap'), { onRedraw: redraw });
   initDiceTray(document.querySelector('.board-wrap'), document.getElementById('btn-dados-animados'));
+  initQuickbar(document.querySelector('.board-wrap'), { onOpenSheet: openSheet });
   subscribe(refreshPalette);
   initScenes({ list: document.getElementById('scenes'), banner: document.getElementById('scene-banner') });
   initSidebar({ actors: document.getElementById('actors'), combat: document.getElementById('combat'), onOpenSheet: openSheet });
@@ -360,7 +362,8 @@ function openHelp() {
       <li><b>Botão direito</b> num token marca o alvo (a Evasão dele vira o ND do ataque). Arrastar com o botão direito, o do meio ou com <b>espaço</b> move o mapa; roda do mouse dá zoom.</li>
       <li>Token selecionado mostra a <b>zona</b> até os demais (tokens grandes contam da borda). <b>Ctrl+arrastar</b> ou 📏 mede distâncias.</li>
       <li><b>Alt+clique</b> faz um ping para todos; <b>Alt+Shift+clique</b> também leva a visão de todos até lá.</li>
-      <li><b>Ctrl+Z</b> desfaz e <b>Ctrl+Y</b> refaz o que você mudou (o chat não entra).</li></ul>
+      <li><b>Ctrl+Z</b> desfaz e <b>Ctrl+Y</b> refaz o que você mudou (o chat não entra).</li>
+      <li><b>Barra de ações</b> (canto de baixo do mapa): atalhos do seu personagem ou do token selecionado; <b>teclas 1–9</b> disparam. Escolha os atalhos com ☆ na aba <b>Ações</b> da ficha.</li></ul>
     <h4>Ferramentas (paleta no canto do mapa)</h4><ul>
       <li><b>V</b> selecionar · <b>R</b> régua com vários pontos (clique marca, duplo clique/Esc/botão direito termina; todos veem) · <b>D</b> desenho livre · <b>L</b> linha · <b>Q</b> retângulo · <b>C</b> círculo · <b>T</b> texto · <b>E</b> borracha.</li>
       <li><b>A</b> área de efeito (círculo, quadrado, cone de 45°, linha): arraste da origem; mostra o tamanho em zonas e destaca quem é atingido.</li>
@@ -381,7 +384,8 @@ function openHelp() {
       <li>Na aba <b>Cenas</b>: a marcada “jogadores aqui” é a que todos veem. Clicar em outra mostra só para você; ▶ leva os jogadores para ela.</li>
       <li>🗺 Mapa e ⚙ Cena mexem na cena que você está vendo.</li></ul>
     <h4>Rolagens</h4><ul>
-      <li>Na ficha, clique no nome de um atributo ou aptidão para rolar.</li>
+      <li>Na ficha, a aba <b>Ações</b> tem as rolagens do livro prontas: ataques (normal, de precisão), bloqueio, esquiva, manobras (empurrão, agarrar, desarmar), salto, queda, morte, estabilizar, venenos, doenças, poderes, aptidões e atributos.</li>
+      <li>No diálogo de rolagem, <b>☆ Atalho</b> guarda a rolagem como atalho do personagem.</li>
       <li>No chat: <code>/r 2d10</code> rola dados comuns.</li>
       <li>Nos cartões: ★ gasta Ponto Heroico em críticos; Virtude/Falha alteram um dado.</li></ul>
     <h4>Combate</h4><ul>

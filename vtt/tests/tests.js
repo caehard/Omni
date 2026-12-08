@@ -1,5 +1,5 @@
 // Testes das regras do Omni (abrir /vtt/tests/ no navegador via servidor local).
-import { loadConfig } from '../js/system/config.js';
+import { loadConfig, CONFIG } from '../js/system/config.js';
 import { rollPool, setRandom, applyMaestria, dieForDomain, addHeroicDie, applyVirtue, applyFlaw } from '../js/system/dice.js';
 import { createActor, prepareDerived, spentPoints, levelFromPoints } from '../js/system/actor.js';
 import { applyDamage, deathRoll, spendAction, processRoundStart, roundDurationSeconds, loseSanity, rest, actionCost } from '../js/system/combat.js';
@@ -14,6 +14,8 @@ import { initHistory, undo, redo, checkpoint } from '../js/core/history.js';
 import { blockDistance } from '../js/ui/board.js';
 import { traduzir, mencoes, trocarMencoes, montarPedido } from '../js/system/prompt.js';
 import { desenharToken } from '../js/ui/token-maker.js';
+import { danoQueda, mitigacaoQueda, resultadoCabeca, margemDesarme, atalhosPadrao, atalhosDoPersonagem, listarAcoes, acharAcao, contextoDaAcao, atributoSugerido } from '../js/system/acoes.js';
+import { autoPenalties, contextoDaAptidao } from '../js/system/actor.js';
 
 const results = [];
 const eq = (name, got, exp) => results.push({ name, ok: JSON.stringify(got) === JSON.stringify(exp), got, exp });
@@ -396,6 +398,54 @@ eq('distância: token 4×4 até 2 blocos à direita', blockDistance({ x: 0, y: 0
   update(() => { sc().tokens[0].y = 4; }); // junta com a anterior (digitação/arrasto seguidos)
   undo();
   eq('mudanças seguidas viram um passo só', sc().tokens[0].y, 0);
+}
+
+// --- ações automatizadas da ficha (system/acoes.js) ---
+{
+  eq('queda: até 2 m não fere', [danoQueda(0), danoQueda(2)], [0, 0]);
+  eq('queda: 1 por metro depois de 2 m', danoQueda(10), 8);
+  eq('queda: limite de 200 m', danoQueda(5000), 198);
+  eq('queda: 2 evitados por sucesso', mitigacaoQueda(3), 6);
+  eq('queda: cada redução de ND soma 1 por sucesso', mitigacaoQueda(3, 2), 12);
+  eq('cabeça: 0 sucessos nocauteia', resultadoCabeca(0), { nocaute: true, rodadas: 0 });
+  eq('cabeça: 1 sucesso = Atordoado 2 rodadas', resultadoCabeca(1), { nocaute: false, rodadas: 2 });
+  eq('cabeça: 3+ sucessos não atordoa', resultadoCabeca(4).rodadas, 0);
+  const comAnti = n => ({ system: { habilidades: [{ ref: 'humana-antidesarme', nivel: n }] } });
+  eq('desarme: margem normal 3', margemDesarme({ system: { habilidades: [] } }), 3);
+  eq('desarme: Antidesarme 1 e 2', [margemDesarme(comAnti(1)), margemDesarme(comAnti(2))], [5, 7]);
+  eq('desarme: Antidesarme 3 impede', margemDesarme(comAnti(3)), Infinity);
+  eq('contexto: bloqueio e esquiva são reação', [contextoDaAcao('bloqueio:0'), contextoDaAcao('esquiva')], [['reacao'], ['reacao']]);
+  eq('contexto: variações do ataque são ataque', contextoDaAcao('ataque:1:preciso'), ['ataque']);
+  eq('aptidão mágica sugere Potência', atributoSugerido(CONFIG.aptidoes.magicas[0].id), 'potencia');
+  eq('Percepção sugere Instinto', atributoSugerido('percepcao'), 'instinto');
+
+  const g = createActor({ system: { dominios: { fortitude: 2, resiliencia: 1, mental: 1, controle: 0 } } });
+  g.system.armas = [{ nome: 'Espada', atributo: 'forca', impacto: 2, bloqueio: 0, dano: 'cortante', aptIndex: '' },
+    { nome: 'Escudo', atributo: 'forca', impacto: 1, bloqueio: 2, dano: 'contundente', aptIndex: '' }];
+  g.system.aptidoes.push({ id: 'percepcao', nivel: 1 });
+  const pIdx = g.system.aptidoes.length - 1;
+  eq('atalhos padrão: ataques, bloqueio com escudo, esquiva, percepção', atalhosPadrao(g), ['ataque:0', 'ataque:1', 'bloqueio:1', 'esquiva', `apt:${pIdx}`]);
+  const ids = listarAcoes(g).flatMap(x => x.acoes.map(a => a.id));
+  eq('manobras usam a primeira arma', ['ataque:0:preciso', 'ataque:0:extrema', 'empurrao:0', 'desarmar:0', 'agarrar'].every(i => ids.includes(i)), true);
+  eq('lista tem um teste por atributo', ids.filter(i => i.startsWith('attr:')).length, Object.keys(CONFIG.sistema.atributos).length);
+  eq('rolagem de morte só nas portas da morte', ids.includes('morte'), false);
+  g.system.recursos.portasDaMorte = true;
+  eq('nas portas da morte o atalho de morte vem primeiro', atalhosDoPersonagem(g)[0].id, 'morte');
+  g.system.recursos.portasDaMorte = false;
+  g.system.atalhos = ['esquiva', { id: 'custom:x', nome: 'Meu teste', preset: {} }, 'ataque:9'];
+  eq('atalhos escolhidos (os que não existem mais somem)', atalhosDoPersonagem(g).map(a => a.id), ['esquiva', 'custom:x']);
+  eq('atalho salvo do diálogo de rolagem', acharAcao(g, 'custom:x').nome, 'Meu teste');
+
+  g.system.condicoes = { distraido: true };
+  eq('Distraído: desvantagem só em reação/percepção', [autoPenalties(g, 'fortitude', ['reacao']).desvantagem, autoPenalties(g, 'fortitude', ['ataque']).desvantagem], [1, 0]);
+  g.system.condicoes = { restringido: 2 };
+  eq('Restringido 2: desvantagem em ataque', autoPenalties(g, 'fortitude', ['ataque']).desvantagem, 1);
+  g.system.condicoes = { restringido: 1 };
+  eq('Restringido 1: sem desvantagem', autoPenalties(g, 'fortitude', ['ataque']).desvantagem, 0);
+  g.system.condicoes = { deitado: 0 };
+  eq('Deitado: Vantagem(1) em furtividade', autoPenalties(g, 'fortitude', contextoDaAptidao('furtividade')).vantagem, 1);
+  g.system.condicoes = { cego: 3 };
+  eq('Cego 3: Desvantagem(2) em percepção', autoPenalties(g, 'mental', contextoDaAptidao('percepcao')).desvantagem, 2);
 }
 
 // --- saída ---
