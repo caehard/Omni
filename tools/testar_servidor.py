@@ -224,6 +224,7 @@ class Protocolo(unittest.TestCase):
         servidor.PASTA_MESAS = cls.tmp.name
         servidor.PING_SSE = 0.3  # percebe desconexões rápido
         servidor.MESAS.clear()
+        servidor._SERVIDOR.clear()
         cls.srv = ThreadingHTTPServer(('127.0.0.1', 0), partial(servidor.Handler, directory=RAIZ))
         cls.srv.daemon_threads = True
         cls.porta = cls.srv.server_address[1]
@@ -244,6 +245,40 @@ class Protocolo(unittest.TestCase):
         texto = r.read()
         conn.close()
         return r.status, texto
+
+    def test_controle_de_mesas(self):
+        """Tela de início/app: com a chave do servidor, de outro aparelho, lista, cria, mestra e arquiva mesas."""
+        fora = {'X-Forwarded-For': '203.0.113.9', 'Content-Type': 'application/json'}  # como se viesse pelo túnel
+        st, txt = self.req('GET', '/api/mesas')  # neste PC: mestre, e recebe a chave
+        self.assertEqual(st, 200)
+        chave = json.loads(txt)['chave']
+        self.assertTrue(os.path.exists(os.path.join(servidor.PASTA_MESAS, 'servidor.local.json')))
+        self.assertEqual(self.req('GET', '/api/mesas', headers=fora)[0], 403)
+        self.assertEqual(self.req('GET', '/api/mesas?chave=errada', headers=fora)[0], 403)
+        st, txt = self.req('GET', '/api/mesas?chave=' + chave, headers=fora)
+        self.assertEqual(st, 200)
+        self.assertNotIn('chave', json.loads(txt))  # de fora a chave não é repetida
+        st, txt = self.req('POST', '/api/mesas', {'chave': chave, 'acao': 'criar', 'nome': 'Campanha do Sul!'}, headers=fora)
+        self.assertEqual((st, json.loads(txt)), (200, {'nome': 'campanha-do-sul', 'nova': True}))
+        self.assertEqual(self.req('POST', '/api/mesas', {'chave': 'x', 'acao': 'criar', 'nome': 'y'}, headers=fora)[0], 403)
+        nomes = [m['nome'] for m in json.loads(self.req('GET', '/api/mesas?chave=' + chave, headers=fora)[1])['mesas']]
+        self.assertIn('campanha-do-sul', nomes)
+        self.assertNotIn('servidor.local', nomes)
+        # a chave do servidor vale como chave de mestre em qualquer mesa
+        sse = Sse(self.porta, 'campanha-do-sul', 'c-app', 'Mestre', extra='&chave=' + chave, headers={'X-Forwarded-For': '203.0.113.9'})
+        try:
+            self.assertEqual(sse.proxima()['papel'], 'mestre')
+            st, txt = self.req('POST', '/api/mesas', {'chave': chave, 'acao': 'arquivar', 'nome': 'campanha-do-sul'}, headers=fora)
+            self.assertEqual(st, 409)  # tem gente conectada
+        finally:
+            sse.fechar()
+        time.sleep(0.8)  # o servidor percebe a desconexão (PING_SSE)
+        st, _ = self.req('POST', '/api/mesas', {'chave': chave, 'acao': 'arquivar', 'nome': 'campanha-do-sul'}, headers=fora)
+        self.assertEqual(st, 200)
+        self.assertTrue(os.listdir(os.path.join(servidor.PASTA_MESAS, 'arquivadas')))
+        nomes = [m['nome'] for m in json.loads(self.req('GET', '/api/mesas?chave=' + chave)[1])['mesas']]
+        self.assertNotIn('campanha-do-sul', nomes)
+        self.assertEqual(self.req('GET', '/app/omni.apk')[0], 200 if os.path.isfile(servidor.APK) else 404)
 
     def test_ping(self):
         st, txt = self.req('GET', '/api/ping')

@@ -19,6 +19,12 @@ Protocolo (usado por vtt/js/core/net.js):
     POST /api/mesa/<nome>/arquivos      <- bytes (Content-Type: imagem, áudio ou PDF) -> {"url"}
     GET  /api/mesa/<nome>/arquivos/<hash>.<ext>   (imagens, músicas... da biblioteca; aceita Range)
     GET  /api/mesa/<nome>/gerador/estado|trabalho?id=  ·  POST .../gerador/ligar|desligar|gerar   (só o mestre)
+    GET  /api/mesas?chave=              -> lista das mesas e endereços do servidor   (só o mestre; app/início)
+    POST /api/mesas                     <- {"chave", "acao": "criar"|"arquivar", "nome"}
+    GET  /app/omni.apk                  (app Android, se já foi montado com tools/montar_apk.py)
+
+Chave do servidor: mesas/servidor.local.json guarda uma chave de mestre que vale em TODAS as mesas
+(o app e a tela de início usam para criar e mestrar mesas de outro aparelho).
 
 Papéis: o mestre recebe e muda tudo. Cada jogador recebe só a sua vista (vista_jogador) e só pode
 mudar o que é dele (pode); o servidor confere cada operação.
@@ -61,6 +67,7 @@ MIME_POR_EXT = {'png': 'image/png', 'jpg': 'image/jpeg', 'webp': 'image/webp', '
 PASTAS_PUBLICAS = ('vtt', 'data', 'docs')  # o resto do repositório (.git, mesas/, original/) não é servido
 LIMITE_CORPO = 32 * 1024 * 1024            # 32 MB por envio (mapas e retratos vão como imagem embutida)
 PING_SSE = 15                              # segundos entre "pings" para manter a conexão viva
+APK = os.path.join(RAIZ, 'dist', 'omni.apk')
 
 
 # ---------------------------------------------------------------------------
@@ -708,6 +715,97 @@ def _salvador():
 
 
 # ---------------------------------------------------------------------------
+# Controle das mesas (tela de início e app): chave do servidor, lista, criar, arquivar
+# ---------------------------------------------------------------------------
+
+_SERVIDOR = {}
+
+
+def chave_servidor():
+    """Chave de mestre que vale em todas as mesas. Criada na primeira vez; fica em mesas/servidor.local.json."""
+    arq = os.path.join(PASTA_MESAS, 'servidor.local.json')  # o ponto no nome impede colidir com uma mesa
+    if not _SERVIDOR.get('chave'):
+        try:
+            with open(arq, encoding='utf-8') as f:
+                _SERVIDOR['chave'] = str(json.load(f)['chave'])
+        except (OSError, ValueError, KeyError, TypeError):
+            _SERVIDOR['chave'] = secrets.token_urlsafe(12)
+            os.makedirs(PASTA_MESAS, exist_ok=True)
+            with open(arq, 'w', encoding='utf-8') as f:
+                json.dump({'chave': _SERVIDOR['chave']}, f)
+    return _SERVIDOR['chave']
+
+
+def resumo_estado(estado):
+    estado = estado if _eh_obj(estado) else {}
+    atores = [a for a in (estado.get('atores') or []) if _eh_obj(a)]
+    cena = _achar_id(estado.get('cenas'), 'id', estado.get('cenaAtiva')) or {}
+    return {'personagens': sum(1 for a in atores if a.get('tipo') == 'personagem'),
+            'npcs': sum(1 for a in atores if a.get('tipo') != 'personagem'),
+            'cena': str(cena.get('nome') or '')[:60], 'combate': bool((estado.get('combate') or {}).get('ativo'))}
+
+
+def listar_mesas():
+    """Mesas salvas e abertas, da mais recente para a mais antiga."""
+    nomes = set()
+    if os.path.isdir(PASTA_MESAS):
+        nomes |= {f[:-5] for f in os.listdir(PASTA_MESAS) if f.endswith('.json') and '.' not in f[:-5]}
+    nomes |= set(MESAS)
+    lista = []
+    for n in nomes:
+        arq = os.path.join(PASTA_MESAS, n + '.json')
+        aberta = MESAS.get(n)
+        if aberta is not None:
+            estado, online = aberta.estado, len(aberta.clientes)
+        else:
+            try:
+                with open(arq, encoding='utf-8') as f:
+                    estado = json.load(f).get('estado')
+            except (OSError, ValueError):
+                estado = None
+            online = 0
+        quando = os.path.getmtime(arq) if os.path.exists(arq) else time.time()
+        lista.append({'nome': n, 'atualizada': int(quando * 1000), 'online': online, **resumo_estado(estado)})
+    lista.sort(key=lambda m: (-m['online'], -m['atualizada']))
+    return lista
+
+
+def arquivar_mesa(nome):
+    """Tira a mesa da lista sem apagar: move para mesas/arquivadas/ (dá para trazer de volta movendo o arquivo)."""
+    m = MESAS.get(nome)
+    if m is not None:
+        if m.clientes:
+            raise ValueError('a mesa tem gente conectada')
+        m.salvar()
+        with _lock_mesas:
+            MESAS.pop(nome, None)
+    arq = os.path.join(PASTA_MESAS, nome + '.json')
+    if not os.path.exists(arq):
+        raise ValueError('mesa não encontrada')
+    destino = os.path.join(PASTA_MESAS, 'arquivadas')
+    os.makedirs(destino, exist_ok=True)
+    os.replace(arq, os.path.join(destino, f'{nome}-{time.strftime("%Y%m%d-%H%M%S")}.json'))
+
+
+def tailscale():
+    """Endereço deste PC na rede Tailscale (para o app achar o servidor de qualquer lugar), ou None."""
+    exe = shutil.which('tailscale') or next((c for c in (os.path.join(os.environ.get('ProgramFiles') or '', 'Tailscale', 'tailscale.exe'),
+                                                         '/Applications/Tailscale.app/Contents/MacOS/Tailscale') if os.path.isfile(c)), None)
+    if not exe:
+        return None
+    try:
+        r = subprocess.run([exe, 'status', '--json'], capture_output=True, text=True, timeout=4, encoding='utf-8', errors='replace')
+        d = json.loads(r.stdout or '{}')
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+    eu = d.get('Self') or {}
+    if d.get('BackendState') != 'Running' or not eu:
+        return None
+    ips = [ip for ip in eu.get('TailscaleIPs') or [] if '.' in ip]
+    return {'nome': str(eu.get('DNSName') or '').rstrip('.'), 'ip': ips[0] if ips else ''}
+
+
+# ---------------------------------------------------------------------------
 # HTTP
 # ---------------------------------------------------------------------------
 
@@ -756,11 +854,61 @@ class Handler(SimpleHTTPRequestHandler):
         """Mestre = quem abre a mesa neste PC (localhost, sem passar por túnel/proxy) ou tem a chave do mestre."""
         if como == 'jogador':
             return False  # "ver como jogador"
-        if chave and secrets.compare_digest(str(chave), m.chave):
+        if chave and (secrets.compare_digest(str(chave), m.chave) or secrets.compare_digest(str(chave), chave_servidor())):
             return True
+        return self._local()
+
+    def _local(self):
+        """Pedido feito neste PC, sem passar por túnel/proxy."""
         ip = self.client_address[0]
-        encaminhado = any(self.headers.get(h) for h in ('Cf-Connecting-Ip', 'X-Forwarded-For', 'Forwarded', 'X-Real-Ip'))
+        encaminhado = any(self.headers.get(h) for h in ('Cf-Connecting-Ip', 'X-Forwarded-For', 'Forwarded', 'X-Real-Ip', 'Tailscale-User-Login'))
         return ip in ('127.0.0.1', '::1', '::ffff:127.0.0.1') and not encaminhado
+
+    def _mestre_servidor(self, chave):
+        return bool(chave) and secrets.compare_digest(str(chave), chave_servidor()) or self._local()
+
+    def _info_servidor(self):
+        info = {'mesas': listar_mesas(), 'porta': self.porta, 'enderecos': enderecos_locais(), 'publico': TUNEL['url'],
+                'tailscale': tailscale(), 'apk': os.path.isfile(APK)}
+        if self._local():
+            info['chave'] = chave_servidor()  # só aparece para quem está no PC do servidor
+        return info
+
+    def _servir_apk(self):
+        if not os.path.isfile(APK):
+            return self.send_error(404, 'App ainda nao montado: rode python tools/montar_apk.py')
+        tam = os.path.getsize(APK)
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/vnd.android.package-archive')
+        self.send_header('Content-Disposition', 'attachment; filename="omni.apk"')
+        self.send_header('Content-Length', str(tam))
+        self.end_headers()
+        with open(APK, 'rb') as f:
+            shutil.copyfileobj(f, self.wfile)
+
+    def _post_mesas(self):
+        corpo = self._ler_corpo(16 * 1024)
+        if corpo is None:
+            return
+        try:
+            dados = json.loads(corpo.decode('utf-8') or '{}')
+        except (ValueError, UnicodeDecodeError):
+            return self._json(400, {'erro': 'pedido inválido'})
+        if not self._mestre_servidor(dados.get('chave')):
+            return self._json(403, {'erro': 'chave do servidor errada'})
+        nome = nome_mesa(str(dados.get('nome') or ''))
+        acao = dados.get('acao')
+        if acao == 'criar':
+            novo = not os.path.exists(os.path.join(PASTA_MESAS, nome + '.json')) and nome not in MESAS
+            mesa(nome).salvar()
+            return self._json(200, {'nome': nome, 'nova': novo})
+        if acao == 'arquivar':
+            try:
+                arquivar_mesa(nome)
+            except ValueError as e:
+                return self._json(409, {'erro': str(e)})
+            return self._json(200, {'nome': nome})
+        return self._json(400, {'erro': 'ação desconhecida'})
 
     def _json(self, codigo, obj):
         corpo = json.dumps(obj, ensure_ascii=False).encode('utf-8')
@@ -791,8 +939,15 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, GERADOR.estado())
             t = GERADOR.trabalho(arg('id'))
             return self._json(200, t) if t else self._json(404, {'erro': 'pedido não encontrado (o servidor reiniciou?)'})
+        if url.path == '/api/mesas':
+            chave = (parse_qs(url.query).get('chave') or [''])[0]
+            if not self._mestre_servidor(chave):
+                return self._json(403, {'erro': 'chave do servidor errada'})
+            return self._json(200, self._info_servidor())
         if url.path.startswith('/api/'):
             return self._json(404, {'erro': 'rota desconhecida'})
+        if url.path == '/app/omni.apk':
+            return self._servir_apk()
         if url.path in ('/', ''):
             self.send_response(302)
             self.send_header('Location', '/vtt/')
@@ -900,6 +1055,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         url = urlparse(self.path)
+        if url.path == '/api/mesas':
+            return self._post_mesas()
         m = ROTA_ARQUIVO.match(url.path)
         if m and not m.group(2):
             return self._post_arquivo(nome_mesa(unquote(m.group(1))))
@@ -1036,6 +1193,10 @@ def main():
         iniciar_tunel(args.porta)
     else:
         print('  Pela internet:      rode jogar-online.bat (ou: python servidor.py --online)')
+    print(f'  Chave do servidor:  {chave_servidor()}   (para o app e outros aparelhos mestrarem; não passe aos jogadores)')
+    ts = tailscale()
+    if ts:
+        print(f'  Pelo Tailscale:     http://{ts["nome"] or ts["ip"]}:{args.porta}/vtt/inicio.html')
     print('  Ctrl+C para parar. As mesas ficam salvas em mesas/.')
     try:
         servidor.serve_forever()

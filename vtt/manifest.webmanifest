@@ -1,0 +1,19 @@
+{
+  "name": "Omni — Mesa Virtual",
+  "short_name": "Omni",
+  "description": "Mesa virtual do sistema Omni: crie e mestre mesas de qualquer aparelho.",
+  "lang": "pt-BR",
+  "start_url": "/vtt/inicio.html",
+  "scope": "/vtt/",
+  "display": "standalone",
+  "background_color": "#141414",
+  "theme_color": "#141414",
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/icone-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Mesas", "url": "/vtt/inicio.html", "icons": [{ "src": "icones/icone-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -32,6 +32,10 @@ Sistema de RPG **autoral** (em testes) + **mesa virtual própria ("TTS")** para 
 | `vtt/js/core/net.js` | Rede: SSE `/api/mesa/<nome>/eventos` + POST `/ops`, presença, status |
 | `servidor.py` | Servidor da mesa (stdlib): serve só `vtt/`, `data/`, `docs/`; mesas em `mesas/<nome>.json` (gitignored, com a chave do mestre). **Papéis**: mestre = localhost sem cabeçalho de proxy, ou `chave`; jogador recebe `vista_jogador()` (sem ocultos, só a cena ativa, sem sussurros alheios) e cada op passa por `pode()`; recusa → o jogador recebe o estado de novo. Tem `diff` em Python (espelho do JS, casos em `vtt/tests/diff-casos.json`). `--online` abre túnel do cloudflared e expõe o link em `/api/ping` (`publico`) |
 | `jogar-online.bat` / `.sh` | `servidor.py --online` |
+| `abrir-omni.bat` / `.sh` · `tools/criar-atalho.ps1` | App no PC: liga o servidor (se preciso) e abre `vtt/inicio.html` numa janela do Edge (`--app`) · atalho com ícone na área de trabalho (`-ComWindows`: servidor junto com o Windows) |
+| `vtt/inicio.html` · `js/inicio.js` | Tela **Mesas** (início do app): lista/cria/arquiva mesas (`GET/POST /api/mesas`), endereços para outros aparelhos (rede, Tailscale, túnel), link de conexão `inicio.html#chave=…`, download do APK, instalar PWA. `manifest.webmanifest` + `sw.js` (rede primeiro; `/api/` nunca em cache) + `icones/` (gerados por `tools/icones.py`) |
+| Chave do servidor | `mesas/servidor.local.json`: chave de mestre válida em **todas** as mesas (`_eh_mestre` aceita a da mesa ou a do servidor). O cliente usa `omni-chave-<mesa>` ou, na falta, `omni-chave-servidor` do localStorage. Só quem está no PC do servidor recebe a chave em `/api/mesas` |
+| `android/` · `tools/montar_apk.py` | App Android: `MainActivity.java` (WebView; ponte `window.OmniApp` com `conectar`, `trocarServidor`, `servidor`; seletor de arquivos; links de fora abrem no navegador; erro de rede volta à tela de conexão) e `assets/inicio.html` (endereço/link de conexão/convite, recentes). Montado **sem Gradle**: baixa JDK 17 + build-tools 34 + android-34 para `~/Omni-Android`, aapt2 → javac → d8 → zipalign → apksigner (chave em `~/Omni-Android/omni.keystore`, **não apagar**: atualizações precisam dela) → `dist/omni.apk` (gitignored), servido em `/app/omni.apk` |
 | `gerador.py` | Ponte com o **ComfyUI local** (gerador de imagens): liga/desliga o processo (pasta em `gerador.local.json`, gitignored, gravado pelo instalador), monta os fluxos (`fluxo_sdxl`, `fluxo_qwen` — mesmo encadeamento do modelo oficial do Qwen-Image-Edit-2511), põe na fila, acompanha `/history` e devolve as imagens; o `servidor.py` as grava como itens **ocultos** da biblioteca (`Mesa.adicionar_biblioteca`). Rotas `/api/mesa/<m>/gerador/estado|trabalho|ligar|desligar|gerar`, só mestre |
 | `data/gerador.json` | Calibração do gerador: modelos, amostragem (SDXL Lightning 6 passos/CFG 2/DPM++ SDE Karras; Qwen Lightning 4 passos/CFG 1/shift 3,1), proporções, modos (Cenário, Personagem, Cenário e personagem) com enquadramentos e textos-base, estilos e o **glossário PT→EN** (substantivos, adjetivos, expressões) |
 | `vtt/js/system/prompt.js` | Monta o pedido (puro, testado): `traduzir` (glossário), `mencoes`/`trocarMencoes` (`@Nome` → personagens da biblioteca), `montarPedido` (SDXL sem referência; Qwen com até 3 imagens: personagens citados + cenário opcional) |
@@ -40,8 +44,8 @@ Sistema de RPG **autoral** (em testes) + **mesa virtual própria ("TTS")** para 
 | `tools/instalar-gerador.ps1` | Baixa ComfyUI portátil + ComfyUI-GGUF + modelos (~37 GB em `~/Omni-Gerador`) e grava `gerador.local.json` |
 | `tools/testar_gerador.py` | Testes do gerador e da biblioteca com um **ComfyUI de mentira** (fluxos, fila → biblioteca oculta, referências enviadas, erros legíveis, arquivos/Range/tipos recusados, permissões) — 15 passando |
 | `vtt/tests/` | `index.html`: regras, sincronização, cenas, desfazer, permissões, filtro de HTML, geometria de áreas/névoa, texto do gerador, desenho do token, ações da ficha (196 passando) · `multiplayer.html`: dois mestres + um jogador (`?como=jogador&jid=`) em iframes, com cliques e arrastos sintéticos (36 passando, precisa do servidor; usa `window.omni`) · casos JS/Python em `sync-casos.json` e `diff-casos.json` |
-| `tools/testar_servidor.py` | Testes do servidor (operações, diff, vista do jogador, névoa, desenhos, permissões, papéis via túnel/chave, protocolo, arquivos bloqueados, estabilizar alheio) — 20 passando |
-| `tools/rodar_testes.py` · `tools/navegador.py` | Roda todos os testes (Python + navegador + multiplayer + modo local) com o Edge sem tela · cliente CDP mínimo (stdlib) para testes e capturas de tela (`Navegador(url, largura, altura, celular=False)`) |
+| `tools/testar_servidor.py` | Testes do servidor (operações, diff, vista do jogador, névoa, desenhos, permissões, papéis via túnel/chave, protocolo, arquivos bloqueados, estabilizar alheio, controle de mesas pela chave do servidor) — 21 passando |
+| `tools/rodar_testes.py` · `tools/navegador.py` | Roda todos os testes (Python + navegador + multiplayer + tela de início/celular + modo local) com o Edge sem tela · cliente CDP mínimo (stdlib) para testes e capturas de tela (`Navegador(url, largura, altura, celular=False)`) |
 | `tools/extrair_habilidades.py` | Livro (cap. 08) → `data/habilidades.json`. Rode após editar habilidades |
 | `tools/equipamentos.py` | Valida `data/equipamentos.json` pelos pontos de criação e regenera a tabela do livro (cap. 04, entre marcadores). Rode após editar equipamentos |
 | `original/` | `.docx` V4 original e ficha antiga em PDF (não editar) |
@@ -53,6 +57,7 @@ Sistema de RPG **autoral** (em testes) + **mesa virtual própria ("TTS")** para 
 python tools/testar_servidor.py
 python tools/testar_gerador.py
 python tools/rodar_testes.py   # tudo, inclusive navegador e multiplayer
+python tools/montar_apk.py     # app Android → dist/omni.apk
 ```
 - TTS: http://localhost:8000/vtt/ · Testes: /vtt/tests/ e /vtt/tests/multiplayer.html
 - Com `python -m http.server` o TTS roda em modo local (sem `/api/ping` → sem multiplayer).
@@ -82,6 +87,8 @@ python tools/rodar_testes.py   # tudo, inclusive navegador e multiplayer
   3. ✅ Mestre × jogador e névoa: papéis, donos, ocultos, sussurros, rolagens secretas, névoa (servidor filtra por jogador).
   4. Fluxo de jogo: ✅ dados animados, ✅ música, ✅ barra de ações rápidas (com a aba Ações). Falta: turno ativo destacado, diário/handouts.
 - **Biblioteca + gerador de imagens local** (2026-11-24, pedido do autor): aba Biblioteca (todos) com Criação de token; aba Gerador de imagens (mestre) com 3 modos calibrados; ComfyUI instalado em `C:\Users\caean\Omni-Gerador` (RTX 3060 12 GB, 16 GB RAM). Testado de verdade: SDXL ~10 s por imagem (1ª ~30 s); Qwen com 2 personagens + cenário ~3,3 min (1ª da sessão ~13,5 min: 16 GB de RAM não comportam o Qwen 12,8 GB + leitor 9,4 GB juntos, o Windows usa o disco). Personagens saem fiéis às ilustrações.
+- **Ficha nova + aba Ações + atalhos** (2026-12-08, pedido do autor: ficha “de aplicativo”, rolagens do livro automatizadas, atalhos por personagem): ver `system/acoes.js`. Pendências P2/P3 abertas.
+- **App no PC e no Android** (2026-12-08, pedido do autor: “criar e controlar mesas de onde estiver, com qualquer dispositivo”): tela Mesas, chave do servidor, PWA, layout de celular (barra Mapa/Fichas/Registro), APK montado e assinado (48 KB; não testado num aparelho real ainda). O PC do autor tem Tailscale ativo (o celular dele está na mesma rede Tailscale) — é o caminho recomendado para acesso de fora.
 - **D37** (era P1): zona → blocos usa sempre o limite de cima (C 0, D 1, L 3, ML 7, EL 15). A ferramenta de área tem o tamanho em zona (`fixedArea` em `ui/layers.js`) ou livre.
 
 ## Próximos passos possíveis

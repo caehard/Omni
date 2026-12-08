@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Omni — Mesas</title>
+  <meta name="theme-color" content="#141414">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icones/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="css/omni.css">
+</head>
+<body class="inicio">
+  <header class="ini-topo">
+    <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><polygon points="50,22 24,74 76,74"/></svg>OMNI <small>mesas</small></div>
+    <span class="ini-servidor" id="servidor"></span>
+    <button id="btn-instalar" hidden title="Instalar o Omni como aplicativo neste aparelho">⤓ Instalar app</button>
+    <button id="btn-trocar" hidden title="Conectar a outro servidor">⇄ Servidor</button>
+  </header>
+  <main class="ini-corpo" id="corpo">
+    <p class="hint">Conectando…</p>
+  </main>
+  <script type="module" src="js/inicio.js"></script>
+</body>
+</html>

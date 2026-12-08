@@ -7,12 +7,15 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700&display=swap">
   <link rel="stylesheet" href="css/omni.css">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='none' stroke='%23111' stroke-width='8'/%3E%3Cpolygon points='50,22 24,74 76,74' fill='none' stroke='%23111' stroke-width='8'/%3E%3C/svg%3E">
+  <link rel="icon" href="icones/favicon-32.png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#141414">
 </head>
 <body>
   <div id="app">
     <header class="topbar">
-      <div class="brand"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><polygon points="50,22 24,74 76,74"/></svg>OMNI <small>mesa virtual · protótipo</small></div>
+      <a class="brand" href="inicio.html" title="Mesas (início)"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><polygon points="50,22 24,74 76,74"/></svg>OMNI <small>mesa virtual · protótipo</small></a>
       <nav class="tools" aria-label="Ferramentas">
         <button id="btn-new-pc">＋ Personagem</button>
         <button id="btn-new-npc" class="so-mestre">＋ NPC</button>
@@ -62,6 +65,12 @@
         <button class="primary">Enviar</button>
       </form>
     </aside>
+
+    <nav class="cel-nav" aria-label="Seções da mesa">
+      <button data-vista="mapa" aria-selected="true"><b aria-hidden="true">🗺</b>Mapa</button>
+      <button data-vista="fichas" aria-selected="false"><b aria-hidden="true">📋</b>Fichas</button>
+      <button data-vista="registro" aria-selected="false"><b aria-hidden="true">💬</b>Registro<i class="cel-novas" hidden></i></button>
+    </nav>
   </div>
   <script>
     // Mostra erros na tela (protótipo): facilita reportar problemas.

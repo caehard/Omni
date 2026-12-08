@@ -105,13 +105,34 @@ async function bootOnline(info) {
   const clean = new URLSearchParams({ mesa: sala, ...(como && { como }), ...(params.get('jid') && { jid: params.get('jid') }) });
   if (location.search !== '?' + clean) history.replaceState(null, '', '?' + clean);
   const nome = savedName() || await askName();
-  const existed = await connect({ sala, nome, info, jogador: playerId(params), chave: store.get('omni-chave-' + sala), como });
+  const existed = await connect({ sala, nome, info, jogador: playerId(params), chave: store.get('omni-chave-' + sala) || store.get('omni-chave-servidor'), como });
   if (existed) return;
   if (!isGM()) { toast('Esta mesa ainda não foi aberta pelo mestre. Ela aparece aqui assim que ele entrar.', 6000); return; }
   // mesa nova no servidor: começa com a mesa deste navegador (se houver) ou com o exemplo
   const saved = readLocalSave();
   if (saved?.atores?.length && confirm(`A mesa “${sala}” é nova. Usar nela a mesa salva neste navegador (${saved.atores.length} ficha(s))?\n\nCancelar = começar com a mesa de exemplo.`)) Object.assign(state, saved);
   else seedDemo();
+}
+
+/** Celular: barra de baixo troca entre Mapa, Fichas e Registro; avisa quando chega mensagem com o Registro fechado. */
+function bindCelular() {
+  const nav = document.querySelector('.cel-nav'), novas = nav.querySelector('.cel-novas');
+  const ir = vista => {
+    document.body.dataset.vista = vista;
+    nav.querySelectorAll('[data-vista]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.vista === vista)));
+    if (vista === 'registro') { novas.hidden = true; const log = document.getElementById('chat-log'); log.scrollTop = log.scrollHeight; }
+    else vistas = document.getElementById('chat-log').children.length;
+  };
+  nav.addEventListener('click', e => { const b = e.target.closest('[data-vista]'); if (b) ir(b.dataset.vista); });
+  // conta as mensagens: o Registro é redesenhado inteiro a cada mudança, então só acende se o número aumentou
+  const log = document.getElementById('chat-log'), inicio = Date.now();
+  let vistas = 0;
+  new MutationObserver(() => {
+    const n = log.children.length;
+    if (document.body.dataset.vista === 'registro' || Date.now() - inicio < 3000) vistas = n;
+    else if (n > vistas && getComputedStyle(nav).display !== 'none') novas.hidden = false;
+  }).observe(log, { childList: true });
+  ir('mapa');
 }
 
 /** body.jogador esconde o que é só do mestre (classe .so-mestre). */
@@ -400,3 +421,6 @@ function openHelp() {
 
 subscribe(() => { document.getElementById('round-badge').textContent = state.combate.ativo ? `Rodada ${state.combate.rodada}` : ''; });
 boot();
+bindCelular();
+// app instalável (PWA): só em contexto seguro (localhost ou HTTPS)
+if ('serviceWorker' in navigator && isSecureContext && !location.search.includes('jid=')) navigator.serviceWorker.register('sw.js').catch(() => {});

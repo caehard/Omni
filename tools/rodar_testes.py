@@ -97,6 +97,29 @@ def main():
         else:
             print('sem resultado (tempo esgotado)')
             falhas += 1
+
+        titulo('app: tela de início e mesa no celular')
+        nav = Navegador(f'http://127.0.0.1:{porta}/vtt/inicio.html', 400, 860, celular=True)
+        try:
+            mesas = nav.esperar("document.querySelector('.ini-mesas') && document.querySelectorAll('.ini-mesa, .ini-testes').length", 20)
+            nome = 'app-' + str(porta)
+            nav.js("localStorage.setItem('omni-nome', 'Teste'); true")
+            nav.js(f"document.querySelector('#f-nova input').value = '{nome}'; document.querySelector('#f-nova button').click(); true")
+            entrou = nav.esperar(f"location.search.includes('mesa={nome}') && window.omni && omni.state.atores.length", 20)
+            secoes = nav.js("['mapa','fichas','registro'].map(v => { document.querySelector(`.cel-nav [data-vista=${v}]`).click(); "
+                            "return [document.querySelector('.board-wrap'), document.querySelector('.left'), document.querySelector('.right')]"
+                            ".map(e => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 300); })")
+            erros = nav.js("[...document.querySelectorAll('.err-box')].map(e => e.textContent).join(' | ')") or ''
+            erros = ' | '.join(filter(None, [erros, *nav.erros]))
+            ok_secoes = secoes == [[True, False, False], [True, True, False], [True, False, True]]
+            print(f"lista de mesas: {'ok' if mesas else 'não apareceu'} · criar e entrar: {'ok' if entrou else 'falhou'} · "
+                  f"Mapa/Fichas/Registro no celular: {'ok' if ok_secoes else secoes} · erros: {erros or 'nenhum'}")
+            falhas += not (mesas and entrou and ok_secoes) or bool(erros)
+        finally:
+            nav.fechar()
+        arq = os.path.join(RAIZ, 'mesas', f'app-{porta}.json')
+        if os.path.exists(arq):
+            os.remove(arq)
     finally:
         srv.kill()
 

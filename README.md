@@ -16,6 +16,7 @@ O Omni é um sistema de parada de dados: rola-se **Atributo + 1** dados, cujo ti
 | [`servidor.py`](servidor.py) | Servidor da mesa: serve o TTS e sincroniza a mesa entre os jogadores (só biblioteca padrão do Python) |
 | [`gerador.py`](gerador.py) | Ponte entre a mesa e o gerador de imagens local (ComfyUI) |
 | [`tools/`](tools/) | Scripts de manutenção: `extrair_habilidades.py` (livro → `data/habilidades.json`), `equipamentos.py` (valida armas/armaduras pelos pontos de criação e regenera a tabela do livro) `testar_servidor.py` (testes do servidor), `rodar_testes.py` (roda **todos** os testes, inclusive os do navegador, sem abrir janela) e `navegador.py` (Edge/Chrome sem tela, para testes e capturas) |
+| [`android/`](android/) | App Android (WebView da mesa + tela de conexão), montado por `tools/montar_apk.py` |
 | [`original/`](original/) | Arquivos originais (livro `.docx` V4 e ficha antiga em PDF) |
 
 ## Como rodar o TTS
@@ -35,6 +36,17 @@ Para rodar tudo de uma vez (inclusive os do navegador, com o Edge sem tela): `py
 
 > Abrir o `index.html` direto pelo arquivo (`file://`) não funciona: o navegador bloqueia o carregamento dos módulos e dos JSON.
 > Servido por `python -m http.server`, o TTS funciona como antes, só neste navegador (sem multiplayer).
+
+## App no PC e no celular
+
+O Omni também funciona como **aplicativo**, para criar e mestrar mesas de qualquer aparelho.
+
+- **PC:** dois cliques em **`abrir-omni.bat`** (Linux/macOS: `./abrir-omni.sh`). Ele liga o servidor, se ainda não estiver ligado, e abre a tela **Mesas** numa janela própria. Para ter um atalho com ícone na área de trabalho, rode `powershell -ExecutionPolicy Bypass -File tools\criar-atalho.ps1`. Com `-ComWindows`, o servidor também liga junto com o Windows. Pelo Edge/Chrome também dá para **instalar** o app (botão ⤓ Instalar app na tela Mesas).
+- **Tela Mesas** (`/vtt/inicio.html`): lista as mesas do servidor (quantas fichas, a cena, quem está conectado). Ali você cria uma mesa nova, abre uma como mestre, copia o convite ou arquiva (o arquivo vai para `mesas/arquivadas/`). Também mostra os endereços para os outros aparelhos e o link para baixar o app Android.
+- **Chave do servidor:** fica em `mesas/servidor.local.json` e aparece no terminal e na tela Mesas do PC. Ela vale como chave de mestre em **todas** as mesas. Em outro aparelho, abra o **link de conexão do mestre** (tela Mesas › Outros aparelhos), que já traz a chave, ou cole a chave. Não passe a chave aos jogadores.
+- **Android:** `python tools/montar_apk.py` monta o `dist/omni.apk` (~50 KB). Na primeira vez ele baixa o JDK e as ferramentas do Android, ~330 MB, para `~/Omni-Android`. Para instalar, toque em **⤓ Baixar omni.apk** na tela Mesas, pelo celular. O app pede o endereço do servidor (ou o link de conexão/convite), lembra dos servidores recentes e envia arquivos (retratos, mapas, músicas) pelo seletor do Android.
+- **De qualquer lugar:** instale o [Tailscale](https://tailscale.com/) (grátis) no PC e no celular, com a mesma conta. O endereço do Tailscale aparece na tela Mesas e **não muda**. O link do túnel (`jogar-online.bat`) muda a cada vez que o servidor abre, então serve melhor para os jogadores.
+- **No celular**, a mesa tem uma barra embaixo para alternar Mapa, Fichas e Registro. Um ponto avisa mensagem nova, e as fichas abrem em tela cheia.
 
 ## Jogar online com os amigos
 
