@@ -13,7 +13,7 @@ import { insideArea, tokensInArea, areaExtent, pathBlocks, tokenVisible, hitDraw
 import { initHistory, undo, redo, checkpoint } from '../js/core/history.js';
 import { blockDistance } from '../js/ui/board.js';
 import { normalizarMusica, posicaoNaFila, ondeNaFila, inicioDaFaixa, embaralhar, formatarDuracao, faixaDoItem } from '../js/system/musica.js';
-import { traduzir, mencoes, trocarMencoes, montarPedido, generoDoTexto, tracosDoTexto } from '../js/system/prompt.js';
+import { traduzir, mencoes, trocarMencoes, montarPedido, generoDoTexto, tracosDoTexto, chaveDuracao } from '../js/system/prompt.js';
 import { desenharToken } from '../js/ui/token-maker.js';
 import { danoQueda, mitigacaoQueda, resultadoCabeca, margemDesarme, atalhosPadrao, atalhosDoPersonagem, listarAcoes, acharAcao, contextoDaAcao } from '../js/system/acoes.js';
 import { autoPenalties, contextoDaAptidao } from '../js/system/actor.js';
@@ -360,12 +360,22 @@ eq('distância: token 4×4 até 2 blocos à direita', blockDistance({ x: 0, y: 0
     ['sdxl', 1344, 768, 2, true, true, true]);
   const mapa = montarPedido({ modo: 'cenario', enquadramento: 'mapa', texto: 'masmorra' }, cal);
   eq('cenário › mapa visto de cima: quadrado e vista de cima', [mapa.pedido.largura, mapa.pedido.altura, /top-down battle map/.test(mapa.pedido.positivo)], [1024, 1024, true]);
+  eq('mapa de batalha: LoRA de mapas com gatilho, 30 passos e CFG 3,5', [mapa.pedido.loras, mapa.pedido.positivo.startsWith('dnd battle map, top down view, 2d, '), mapa.pedido.passos, mapa.pedido.cfg, mapa.pedido.refinar, chaveDuracao(mapa.pedido)],
+    [[{ id: 'battlemaps', peso: 0.8 }], true, 30, 3.5, null, 'sdxl+30p']);
+  const cidade = montarPedido({ modo: 'cenario', enquadramento: 'cidade', texto: 'vila com muralhas' }, cal);
+  eq('cidade vista de cima: LoRA de vilas, amostragem normal', [cidade.pedido.loras.map(l => l.id), cidade.pedido.passos, /top-down fantasy town map/.test(cidade.pedido.positivo)], [['vila'], 6, true]);
+  eq('cenário comum: sem LoRA', cen.pedido.loras, []);
+  const rpg = montarPedido({ modo: 'personagem', texto: 'meio-orc ladino', estilo: 'rpg' }, cal);
+  eq('estilo Retrato de RPG: LoRA de NPC com o gatilho npcp no começo', [rpg.pedido.loras.map(l => l.id), rpg.pedido.positivo.startsWith('npcp, '), rpg.pedido.passos, chaveDuracao(rpg.pedido)], [['npc'], true, 6, 'sdxl+refinar+6p']);
+  const mapaRpg = montarPedido({ modo: 'cenario', enquadramento: 'mapa', texto: 'x', estilo: 'dnd' }, cal);
+  eq('LoRA do enquadramento e do estilo juntos', mapaRpg.pedido.loras.map(l => l.id), ['battlemaps', 'dnd']);
   const per = montarPedido({ modo: 'personagem', texto: 'anão ferreiro', nome: 'Borin' }, cal);
   eq('personagem: retrato, vira item "personagem" com a aparência', [per.pedido.modelo, per.pedido.altura > per.pedido.largura, per.item.tipo, per.item.nome, per.item.descricao, /plain light grey studio background/.test(per.pedido.positivo)],
     ['sdxl', true, 'personagem', 'Borin', 'anão ferreiro', true]);
   const sem = montarPedido({ modo: 'cena', texto: 'uma batalha', personagens: pers }, cal);
   eq('cena sem referência: usa o SDXL', sem.pedido.modelo, 'sdxl');
   const cena = montarPedido({ modo: 'cena', texto: '@Aria enfrenta @Bandido Caolho na ponte', personagens: pers, cenarioRef: { id: 'i1', nome: 'Ponte', url: '/p.png' } }, cal);
+  eq('Qwen não usa LoRA de SDXL', montarPedido({ modo: 'cena', texto: '@Aria', personagens: pers, estilo: 'rpg' }, cal).pedido.loras, []);
   eq('cena com @: Qwen, refs na ordem e cenário por último', [cena.pedido.modelo, cena.pedido.refs, cena.pedido.passos, cena.pedido.cfg], ['qwen', ['/a.png', '/b.png', '/p.png'], 4, 1]);
   eq('cena com @: o texto cita cada imagem', [/Picture 1 shows Aria \(elfa de capa verde\)/.test(cena.pedido.positivo), /Bandido Caolho \(the character in Picture 2\)/.test(cena.pedido.positivo),
     /Picture 3 shows the location/.test(cena.pedido.positivo), /Keep each character's face/.test(cena.pedido.positivo)], [true, true, true, true]);

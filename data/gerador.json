@@ -7,6 +7,39 @@
     "qwen_vae": "qwen_image_vae.safetensors",
     "qwen_lora": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors"
   },
+  "loras": {
+    "_nota": "LoRAs (complementos do SDXL) baixados por tools/baixar_loras.py para ComfyUI/models/loras. Escolhidos comparando lado a lado com o modelo puro, mesma semente (2026-12-09). Licenças: todos permitem usar as imagens geradas, inclusive para vender.",
+    "battlemaps": {
+      "nome": "DnD Battlemaps",
+      "arquivo": "omni_battlemaps.safetensors",
+      "civitai": 2437520,
+      "pagina": "https://civitai.com/models/2164519"
+    },
+    "vila": {
+      "nome": "TopDownVillageMap",
+      "arquivo": "omni_vila_de_cima.safetensors",
+      "civitai": 777985,
+      "pagina": "https://civitai.com/models/695195"
+    },
+    "npc": {
+      "nome": "NPC/DND Portrait XL",
+      "arquivo": "omni_npc_portrait.safetensors",
+      "civitai": 376450,
+      "pagina": "https://civitai.com/models/336145"
+    },
+    "dnd": {
+      "nome": "Dungeons & Dragons Art Style XL",
+      "arquivo": "omni_dnd_estilo.safetensors",
+      "civitai": 209171,
+      "pagina": "https://civitai.com/models/134343"
+    },
+    "epico": {
+      "nome": "Popyay's Epic Fantasy Style",
+      "arquivo": "omni_fantasia_epica.safetensors",
+      "civitai": 560995,
+      "pagina": "https://civitai.com/models/470073"
+    }
+  },
   "amostragem": {
     "sdxl": {
       "passos": 6,
@@ -87,7 +120,7 @@
       "icone": "🏞",
       "tipo": "imagem",
       "proporcao": "paisagem",
-      "dica": "Lugares sem pessoas: florestas, tavernas, masmorras, cidades. Também mapas vistos de cima para usar como fundo da cena.",
+      "dica": "Lugares sem pessoas: florestas, tavernas, masmorras, cidades. Também mapas de batalha e de cidades vistos de cima, para usar como fundo da cena.",
       "enquadramentos": [
         {
           "id": "vista",
@@ -98,11 +131,38 @@
         },
         {
           "id": "mapa",
-          "nome": "Mapa visto de cima",
+          "nome": "Mapa de batalha (de cima)",
           "proporcao": "quadrado",
           "prefixo": "top-down battle map, orthographic view from directly above, tabletop RPG map of",
           "sufixo": "flat even lighting, clear walkable floor, detailed ground textures, no perspective, no people",
-          "negativo": "perspective, horizon, sky, isometric, people, characters, creatures, text, labels, numbers, grid lines, compass, watermark, blurry, lowres"
+          "negativo": "perspective, horizon, sky, isometric, people, characters, creatures, text, labels, numbers, grid lines, compass, watermark, blurry, lowres",
+          "antes": "dnd battle map, top down view, 2d",
+          "loras": [
+            {
+              "id": "battlemaps",
+              "peso": 0.8
+            }
+          ],
+          "amostragem": {
+            "passos": 30,
+            "cfg": 3.5,
+            "_nota": "O LoRA de mapas pede 30–40 passos e CFG baixo; com 6 passos a taverna saía com fogo em cima das mesas. ~45 s por imagem."
+          }
+        },
+        {
+          "id": "cidade",
+          "nome": "Cidade vista de cima",
+          "proporcao": "quadrado",
+          "prefixo": "top-down fantasy town map, view from directly above, of",
+          "sufixo": "rooftops, streets and squares, detailed, no perspective, no people",
+          "negativo": "perspective, horizon, sky, isometric, people, text, labels, letters, numbers, watermark, signature, logo, blurry, lowres",
+          "loras": [
+            {
+              "id": "vila",
+              "peso": 0.8
+            }
+          ],
+          "_nota": "LoRA TopDownVillageMap: cidade inteira com muralhas (~20 s). Às vezes desenha uma assinatura falsa num canto (vem das imagens de treino)."
         }
       ],
       "refinar": false
@@ -203,6 +263,44 @@
       "nome": "Anime",
       "sdxl": "anime style, cel shading, clean lineart, vibrant colors",
       "qwen": "anime style, cel shaded"
+    },
+    {
+      "id": "rpg",
+      "nome": "Retrato de RPG (LoRA)",
+      "antes": "npcp",
+      "sdxl": "fantasy RPG character portrait, painterly, highly detailed",
+      "qwen": "fantasy RPG character portrait illustration",
+      "loras": [
+        {
+          "id": "npc",
+          "peso": 0.8
+        }
+      ],
+      "_nota": "Mais personalidade nos rostos (o meio-orc ganhou presas); às vezes muda detalhes (deu barba a uma anã)."
+    },
+    {
+      "id": "dnd",
+      "nome": "Ilustração de livro de RPG (LoRA)",
+      "sdxl": "dungeons and dragons, fantasy illustration, highly detailed",
+      "qwen": "fantasy roleplaying game book illustration",
+      "loras": [
+        {
+          "id": "dnd",
+          "peso": 1.0
+        }
+      ]
+    },
+    {
+      "id": "epico",
+      "nome": "Fantasia épica (LoRA)",
+      "sdxl": "epic fantasy art, dramatic, highly detailed",
+      "qwen": "epic fantasy art",
+      "loras": [
+        {
+          "id": "epico",
+          "peso": 0.8
+        }
+      ]
     }
   ],
   "glossario": {

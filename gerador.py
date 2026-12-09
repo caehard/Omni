@@ -86,6 +86,7 @@ def normalizar(pedido):
         'quantidade': _int(pedido.get('quantidade'), 1, 4, 1),
         'refs': refs,
         'refinar': _refinar(pedido.get('refinar')) if modelo == 'sdxl' else None,
+        'loras': _loras(pedido.get('loras')) if modelo == 'sdxl' else [],
     }
 
 
@@ -98,8 +99,20 @@ def _refinar(r):
 
 
 def chave_duracao(p):
-    """Tempo medido por tipo de pedido (o refinamento quase dobra o do SDXL)."""
-    return p['modelo'] + ('+refinar' if p.get('refinar') else '')
+    """Tempo medido por tipo de pedido (o refinamento quase dobra o do SDXL; o mapa usa 30 passos).
+    Espelha chaveDuracao de vtt/js/system/prompt.js."""
+    return f"{p['modelo']}{'+refinar' if p.get('refinar') else ''}+{p['passos']}p"
+
+
+def _loras(lista):
+    """[{id, peso}] -> [(arquivo, peso)] só com LoRAs do catálogo (data/gerador.json); o navegador não escolhe arquivos."""
+    catalogo = calibracao().get('loras') or {}
+    out = []
+    for l in lista if isinstance(lista, list) else []:
+        info = catalogo.get(l.get('id')) if isinstance(l, dict) else None
+        if isinstance(info, dict) and info.get('arquivo') and all(a != info['arquivo'] for a, _ in out):
+            out.append((info['arquivo'], _num(l.get('peso'), 0, 2, 1)))
+    return out[:4]
 
 
 def fluxo_sdxl(p, modelos):
@@ -117,12 +130,19 @@ def fluxo_sdxl(p, modelos):
         '6': {'class_type': 'VAEDecode', 'inputs': {'samples': ['5', 0], 'vae': ['1', 2]}},
         '7': {'class_type': 'SaveImage', 'inputs': {'images': ['6', 0], 'filename_prefix': 'omni/sdxl'}},
     }
+    modelo, clip = ['1', 0], ['1', 1]
+    for i, (arquivo, peso) in enumerate(p.get('loras') or []):  # LoRAs em cadeia: checkpoint -> L1 -> L2 ...
+        f[f'3{i}'] = {'class_type': 'LoraLoader', 'inputs': {'model': modelo, 'clip': clip, 'lora_name': arquivo,
+                                                            'strength_model': peso, 'strength_clip': peso}}
+        modelo, clip = [f'3{i}', 0], [f'3{i}', 1]
+    f['2']['inputs']['clip'] = f['3']['inputs']['clip'] = clip
+    f['5']['inputs']['model'] = modelo
     r = p.get('refinar')
     if r:
         f['8'] = {'class_type': 'ImageScaleBy', 'inputs': {'image': ['6', 0], 'upscale_method': 'lanczos', 'scale_by': r['escala']}}
         f['9'] = {'class_type': 'VAEEncode', 'inputs': {'pixels': ['8', 0], 'vae': ['1', 2]}}
         f['10'] = {'class_type': 'KSampler', 'inputs': {
-            'model': ['1', 0], 'positive': ['2', 0], 'negative': ['3', 0], 'latent_image': ['9', 0],
+            'model': modelo, 'positive': ['2', 0], 'negative': ['3', 0], 'latent_image': ['9', 0],
             'seed': p['semente'] + 1, 'steps': r['passos'], 'cfg': p['cfg'],
             'sampler_name': p['sampler'], 'scheduler': p['scheduler'], 'denoise': r['denoise']}}
         f['11'] = {'class_type': 'VAEDecode', 'inputs': {'samples': ['10', 0], 'vae': ['1', 2]}}
@@ -297,12 +317,21 @@ class Gerador:
             e['modelos']['unet'] = info['UnetLoaderGGUF']['input']['required']['unet_name'][0]
         except (OSError, ValueError, KeyError, TypeError):
             e['modelos']['unet'] = []
+        e['loras'] = self.loras_instaladas() or []
         try:
             q = self._json('GET', '/queue')
             e['fila'] = len(q.get('queue_running') or []) + len(q.get('queue_pending') or [])
         except (OSError, ValueError, AttributeError):
             pass
         return e
+
+    def loras_instaladas(self):
+        """Arquivos em ComfyUI/models/loras (None se o ComfyUI não respondeu)."""
+        try:
+            info = self._json('GET', '/object_info/LoraLoader')
+            return list(info['LoraLoader']['input']['required']['lora_name'][0])
+        except (OSError, ValueError, KeyError, TypeError, IndexError):
+            return None
 
     # ---- pedidos ----
     def enviar_imagem(self, dados, mime='image/png'):
@@ -317,6 +346,10 @@ class Gerador:
         Devolve o id do trabalho (acompanhe com trabalho(id))."""
         p = normalizar(pedido)
         modelos = calibracao()['modelos']
+        if p['loras']:  # LoRA que não está neste PC fica de fora (a aba avisa); a imagem sai sem ele
+            inst = self.loras_instaladas()
+            if inst is not None:
+                p['loras'] = [l for l in p['loras'] if l[0] in inst]
         if p['modelo'] == 'qwen':
             nomes = []
             for url in p['refs']:

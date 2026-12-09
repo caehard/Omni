@@ -52,7 +52,12 @@ Get-Arquivo "$hf/Comfy-Org/HunyuanVideo_1.5_repackaged/resolve/main/split_files/
 Get-Arquivo "$hf/unsloth/Qwen-Image-Edit-2511-GGUF/resolve/main/qwen-image-edit-2511-Q4_K_M.gguf" "$m\unet\qwen-image-edit-2511-Q4_K_M.gguf"
 
 Write-Host '== 4/4 configuracao =='
-$cfg = @{ comfyui = $base } | ConvertTo-Json
-[IO.File]::WriteAllText((Join-Path $repo 'gerador.local.json'), $cfg)
+# mantem o que ja estiver no arquivo (ex.: a chave do Civitai para os LoRAs)
+$arqCfg = Join-Path $repo 'gerador.local.json'
+$cfg = @{}
+if (Test-Path $arqCfg) { (Get-Content $arqCfg -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $cfg[$_.Name] = $_.Value } }
+$cfg['comfyui'] = $base
+[IO.File]::WriteAllText($arqCfg, ($cfg | ConvertTo-Json))
 Write-Host "Pronto. ComfyUI em $base"
+Write-Host 'LoRAs (mapas de batalha, cidades, estilos): python toolsaixar_loras.py --chave SUA_CHAVE_DO_CIVITAI'
 Write-Host 'Abra a mesa como mestre: aba Gerador > Ligar gerador.'

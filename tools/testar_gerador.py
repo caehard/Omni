@@ -72,8 +72,25 @@ class Fluxos(unittest.TestCase):
         k = f['10']['inputs']
         self.assertEqual((k['latent_image'], k['denoise'], k['seed']), (['9', 0], 0.45, 8))
         self.assertEqual(f['7']['inputs']['images'], ['11', 0])        # salva a refinada
-        self.assertEqual(gerador.chave_duracao(p), 'sdxl+refinar')
+        self.assertEqual(gerador.chave_duracao(p), 'sdxl+refinar+6p')
         self.assertIsNone(gerador.normalizar({'modelo': 'qwen', 'positivo': 'x', 'refs': ['a'], 'refinar': {'escala': 1.5}})['refinar'])
+
+    def test_fluxo_sdxl_com_loras(self):
+        """LoRAs só do catálogo (data/gerador.json), em cadeia; a 2ª passada usa o modelo com LoRA."""
+        p = gerador.normalizar({'modelo': 'sdxl', 'positivo': 'map', 'semente': 1, 'passos': 30, 'cfg': 3.5,
+                                'loras': [{'id': 'battlemaps', 'peso': 0.8}, {'id': 'dnd', 'peso': 9}, {'id': '../../segredo'}, 'x', {'id': 'battlemaps'}],
+                                'refinar': {'escala': 1.5, 'denoise': 0.45, 'passos': 6}})
+        self.assertEqual(p['loras'], [('omni_battlemaps.safetensors', 0.8), ('omni_dnd_estilo.safetensors', 2.0)])
+        f = gerador.fluxo_sdxl(p, MODELOS)
+        self.assertEqual((f['30']['inputs']['model'], f['30']['inputs']['clip'], f['30']['inputs']['strength_model']), (['1', 0], ['1', 1], 0.8))
+        self.assertEqual((f['31']['inputs']['model'], f['31']['inputs']['clip']), (['30', 0], ['30', 1]))
+        self.assertEqual((f['2']['inputs']['clip'], f['3']['inputs']['clip']), (['31', 1], ['31', 1]))
+        self.assertEqual((f['5']['inputs']['model'], f['10']['inputs']['model']), (['31', 0], ['31', 0]))
+        self.assertEqual(f['6']['inputs']['vae'], ['1', 2])
+        self.assertEqual(gerador.chave_duracao(p), 'sdxl+refinar+30p')
+        self.assertEqual(gerador.normalizar({'modelo': 'qwen', 'positivo': 'x', 'refs': ['a'], 'loras': [{'id': 'dnd'}]})['loras'], [])
+        f = gerador.fluxo_sdxl(gerador.normalizar({'modelo': 'sdxl', 'positivo': 'x'}), MODELOS)
+        self.assertEqual((f['5']['inputs']['model'], f['2']['inputs']['clip']), (['1', 0], ['1', 1]))  # sem LoRA, como antes
 
     def test_fluxo_qwen_com_referencias(self):
         p = gerador.normalizar({'modelo': 'qwen', 'positivo': 'Aria na ponte', 'refs': ['a', 'b'], 'passos': 4, 'cfg': 1, 'shift': 3.1, 'semente': 5})
@@ -132,6 +149,8 @@ class FalsoComfy(BaseHTTPRequestHandler):
             return self._json({'CheckpointLoaderSimple': {'input': {'required': {'ckpt_name': [[MODELOS['sdxl']]]}}}})
         if u.path == '/object_info/UnetLoaderGGUF':
             return self._json({'UnetLoaderGGUF': {'input': {'required': {'unet_name': [[MODELOS['qwen_unet']]]}}}})
+        if u.path == '/object_info/LoraLoader':
+            return self._json({'LoraLoader': {'input': {'required': {'lora_name': [['omni_battlemaps.safetensors']]}}}})
         if u.path == '/queue':
             return self._json({'queue_running': [[0, pid] for pid in list(self.prompts)[-1:]], 'queue_pending': []})
         if u.path.startswith('/history/'):
@@ -284,6 +303,16 @@ class Integracao(unittest.TestCase):
         novos = [FalsoComfy.prompts[k] for k in FalsoComfy.prompts if k not in antes]
         self.assertEqual([f['4']['inputs']['batch_size'] for f in novos], [1, 1, 1])
         self.assertEqual(sorted(f['5']['inputs']['seed'] for f in novos), [5, 1005, 2005])
+
+    def test_lora_que_falta_fica_de_fora(self):
+        antes = set(FalsoComfy.prompts)
+        t = self.gerar({'modelo': 'sdxl', 'positivo': 'map', 'semente': 3, 'loras': [{'id': 'dnd', 'peso': 1}, {'id': 'battlemaps', 'peso': 0.8}]},
+                       {'tipo': 'imagem', 'nome': 'Mapa'})
+        self.assertEqual(t['estado'], 'pronto', t)
+        fl = next(FalsoComfy.prompts[k] for k in FalsoComfy.prompts if k not in antes)
+        self.assertEqual([no['inputs']['lora_name'] for no in fl.values() if no['class_type'] == 'LoraLoader'], ['omni_battlemaps.safetensors'])
+        st, txt, _ = self.req('GET', '/api/mesa/camp/gerador/estado')
+        self.assertEqual((st, json.loads(txt)['loras']), (200, ['omni_battlemaps.safetensors']))  # a aba avisa o que falta
 
     def test_cena_com_personagens_envia_as_referencias(self):
         _, txt, _ = self.req('POST', '/api/mesa/camp/arquivos', png((1, 2, 3)), {'Content-Type': 'image/png'}, bruto=True)

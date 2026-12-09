@@ -92,9 +92,13 @@ O link muda a cada vez que o servidor abre. Sem o cloudflared, `serve.bat` funci
 
 | Modo | Modelo | Tempo (RTX 3060 12 GB) |
 |---|---|---|
-| Cenário (vista ou mapa visto de cima) | SDXL — DreamShaper XL Lightning | ~10 s (a 1ª ~30 s) |
-| Personagem (corpo inteiro ou busto) | SDXL — DreamShaper XL Lightning | ~10 s |
+| Cenário: vista | SDXL — DreamShaper XL Lightning | ~10–20 s (a 1ª ~30 s) |
+| Cenário: mapa de batalha (de cima) | SDXL + LoRA *DnD Battlemaps* (30 passos) | ~45 s |
+| Cenário: cidade vista de cima | SDXL + LoRA *TopDownVillageMap* | ~20 s |
+| Personagem (corpo inteiro ou busto, com refinamento) | SDXL — DreamShaper XL Lightning | ~20–45 s |
 | Cenário e personagem: cite `@Nome` de personagens da biblioteca (+ um cenário opcional) | Qwen-Image-Edit-2511 (lê até 3 imagens de referência) | ~3 min (a 1ª da sessão ~13 min: carrega 22 GB com 16 GB de RAM) |
+
+  Estilos com LoRA (opcionais, para qualquer modo SDXL): **Retrato de RPG** (*NPC/DND Portrait XL*), **Ilustração de livro de RPG** (*D&D Art Style XL*) e **Fantasia épica**. Os LoRAs foram escolhidos comparando lado a lado com o modelo puro; todos permitem usar as imagens, inclusive para vender.
 
   O texto pode ser escrito em português: um glossário (`data/gerador.json`) traduz para o SDXL, e o Qwen entende português. A calibração (tamanhos, passos, textos-base, estilos) fica toda em `data/gerador.json`. As imagens geradas chegam **ocultas** na biblioteca.
 
@@ -103,6 +107,14 @@ O link muda a cada vez que o servidor abre. Sem o cloudflared, `serve.bat` funci
 ```
 powershell -ExecutionPolicy Bypass -File tools\instalar-gerador.ps1
 ```
+
+Os **LoRAs** vêm do Civitai, que só libera download com uma chave de API (conta grátis › Account Settings › API Keys). A chave fica em `gerador.local.json`, fora do git:
+
+```
+python toolsaixar_loras.py --chave SUA_CHAVE
+```
+
+Sem eles o gerador funciona igual, só que sem esses estilos (a aba avisa).
 
 Depois, na aba **✨ Gerador de imagens**: **Ligar gerador** (abre o ComfyUI sem janela; ~20 s) e **Desligar** quando quiser liberar a memória. O registro do ComfyUI fica em `mesas/comfyui.log`.
 

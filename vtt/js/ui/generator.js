@@ -3,7 +3,7 @@
 //   citados com @Nome e os põe na cena). O ComfyUI roda neste PC; o servidor.py conversa com ele.
 // As imagens prontas entram na Biblioteca, ocultas até o mestre mostrar.
 import { CONFIG } from '../system/config.js';
-import { montarPedido, mencoes } from '../system/prompt.js';
+import { montarPedido, mencoes, chaveDuracao } from '../system/prompt.js';
 import { state, subscribe, isGM, library, safeUrl } from '../core/store.js';
 import { net, mesaApi, quemPede } from '../core/net.js';
 import { esc, toast } from './dom.js';
@@ -189,12 +189,17 @@ function renderPrevia() {
   fin.readOnly = !g.editarFinal;
   if (!g.editarFinal || !g.positivoFinal) fin.value = r.pedido.positivo;
   const nomes = { sdxl: 'SDXL (DreamShaper XL Lightning)', qwen: 'Qwen-Image-Edit-2511 (lê as imagens de referência)' };
-  const dur = status?.duracoes?.[r.pedido.modelo + (r.pedido.refinar ? '+refinar' : '')];
+  const dur = status?.duracoes?.[chaveDuracao(r.pedido)];
   const modo = cal().modos.find(m => m.id === g.modo);
   el.querySelector('[data-refinar-label]').hidden = r.pedido.modelo !== 'sdxl';
   el.querySelector('[data-refinar]').checked = !!(g.refinar ?? modo?.refinar);
   el.querySelector('[data-modelo-info]').textContent = `Modelo: ${nomes[r.pedido.modelo]} · ${r.pedido.largura}×${r.pedido.altura}${r.pedido.refinar ? ` → refinada ${Math.round(r.pedido.largura * r.pedido.refinar.escala)}×${Math.round(r.pedido.altura * r.pedido.refinar.escala)}` : ''} · ${r.pedido.passos} passos${dur ? ` · última levou ${Math.round(dur)} s` : r.pedido.modelo === 'qwen' ? ' · ~3 min; a primeira da sessão ~10–15 min (carrega o modelo)' : ''}`;
-  el.querySelector('[data-avisos]').innerHTML = r.avisos.map(a => `<p class="hint">⚠ ${esc(a)}</p>`).join('');
+  // LoRAs do pedido (complementos do modelo); se faltar algum neste PC, gera sem ele e avisa
+  const loras = (r.pedido.loras || []).map(l => cal().loras[l.id]).filter(Boolean);
+  const faltam = status?.ligado && Array.isArray(status.loras) ? loras.filter(l => !status.loras.includes(l.arquivo)) : [];
+  if (loras.length) el.querySelector('[data-modelo-info]').textContent += ` · LoRA: ${loras.map(l => l.nome).join(', ')}`;
+  el.querySelector('[data-avisos]').innerHTML = [...r.avisos, ...(faltam.length ? [`LoRA não instalado neste PC (${faltam.map(l => l.nome).join(', ')}): a imagem sai sem ele. Rode python tools/baixar_loras.py.`] : [])]
+    .map(a => `<p class="hint">⚠ ${esc(a)}</p>`).join('');
 }
 
 function onInput(e) {

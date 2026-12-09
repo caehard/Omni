@@ -196,21 +196,30 @@ export function montarPedido(escolha, cal) {
       negativo = enq.negativo;
     }
   }
+  // LoRAs (só SDXL): do enquadramento (ex.: mapa de batalha) e do estilo; cada um com a sua palavra-gatilho no começo
+  const loras = [];
+  if (!usaQwen) {
+    for (const l of [...(enq.loras || []), ...(estilo.loras || [])]) if (cal.loras?.[l.id] && !loras.some(x => x.id === l.id)) loras.push({ id: l.id, peso: l.peso });
+    const antes = [enq.antes, estilo.antes].filter(Boolean).join(', ');
+    if (antes) positivo = `${antes}, ${positivo}`;
+  }
   if (escolha.positivoFinal?.trim()) positivo = escolha.positivoFinal.trim(); // o mestre editou o texto final
   if (escolha.negativoExtra?.trim()) negativo = [negativo, escolha.negativoExtra.trim()].filter(Boolean).join(', ');
 
   const semente = escolha.semente === '' || escolha.semente == null ? null : Number(escolha.semente);
   // segunda passada de refinamento (só SDXL): padrão do modo, o mestre pode ligar/desligar
-  const refinar = modelo === 'sdxl' && (escolha.refinar ?? modo.refinar) && amostra.refinar
+  const propria = (!usaQwen && enq.amostragem) || {}; // o enquadramento pode pedir outra amostragem (o LoRA de mapas quer 30 passos)
+  const refinar = modelo === 'sdxl' && (escolha.refinar ?? enq.refinar ?? modo.refinar) && amostra.refinar
     ? { escala: amostra.refinar.escala, denoise: amostra.refinar.denoise, passos: amostra.refinar.passos } : null;
   const imagensRef = [...refs, ...(usaQwen && escolha.cenarioRef ? [escolha.cenarioRef] : [])];
   return {
     pedido: {
       modelo, positivo, negativo, largura, altura, semente,
-      passos: amostra.passos, cfg: amostra.cfg, sampler: amostra.sampler, scheduler: amostra.scheduler, shift: amostra.shift,
+      passos: propria.passos ?? amostra.passos, cfg: propria.cfg ?? amostra.cfg, sampler: amostra.sampler, scheduler: amostra.scheduler, shift: amostra.shift,
       quantidade: Math.max(1, Math.min(4, Number(escolha.quantidade) || 1)),
       refs: imagensRef.map(r => r.url),
       refinar,
+      loras,
     },
     item: {
       tipo: modo.tipo,
@@ -222,3 +231,6 @@ export function montarPedido(escolha, cal) {
     avisos,
   };
 }
+
+/** Tipo de pedido para a estimativa de tempo (espelha chave_duracao do gerador.py). */
+export const chaveDuracao = p => `${p.modelo}${p.refinar ? '+refinar' : ''}+${p.passos}p`;
