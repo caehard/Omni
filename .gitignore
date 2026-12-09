@@ -11,3 +11,4 @@ gerador.local.json
 
 # app Android montado por tools/montar_apk.py
 dist/
+youtube.local.json

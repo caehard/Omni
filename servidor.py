@@ -19,6 +19,8 @@ Protocolo (usado por vtt/js/core/net.js):
     POST /api/mesa/<nome>/arquivos      <- bytes (Content-Type: imagem, áudio ou PDF) -> {"url"}
     GET  /api/mesa/<nome>/arquivos/<hash>.<ext>   (imagens, músicas... da biblioteca; aceita Range)
     GET  /api/mesa/<nome>/gerador/estado|trabalho?id=  ·  POST .../gerador/ligar|desligar|gerar   (só o mestre)
+    GET  /api/mesa/<nome>/youtube?q=|link=   -> vídeos do YouTube para a biblioteca (mestre e quem controla a música)
+    POST /api/mesa/<nome>/youtube       <- {"chave_api"}  chave da YouTube Data API (opcional; só o mestre do servidor)
     GET  /api/mesas?chave=              -> lista das mesas e endereços do servidor   (só o mestre; app/início)
     POST /api/mesas                     <- {"chave", "acao": "criar"|"arquivar", "nome"}
     GET  /app/omni.apk                  (app Android, se já foi montado com tools/montar_apk.py)
@@ -50,6 +52,7 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 import gerador as _gerador
+import youtube as _youtube
 
 RAIZ = os.path.dirname(os.path.abspath(__file__))
 PASTA_MESAS = os.path.join(RAIZ, 'mesas')
@@ -422,6 +425,8 @@ def pode(estado, jogador, op):
                 return False
             return t == 'del' if len(p) == 2 else p[2] in CAMPOS_BIBLIOTECA_JOGADOR
         return False
+    if raiz in ('musica', 'playlists'):  # quem o mestre deixou controlar a música (estado.djs)
+        return controla_musica(estado, jogador)
     if raiz == 'combate' and len(p) >= 2 and p[1] == 'combatentes':
         if t == 'ins' and len(p) == 2 and _eh_obj(op.get('value')):
             return _dono(estado, jogador, op['value'].get('atorId'))
@@ -661,6 +666,13 @@ def ler_arquivo(url):
 
 GERADOR = _gerador.Gerador()
 ROTA_GERADOR = re.compile(r'^/api/mesa/([^/]+)/gerador/(estado|ligar|desligar|gerar|trabalho)$')
+ROTA_YOUTUBE = re.compile(r'^/api/mesa/([^/]+)/youtube$')
+
+
+def controla_musica(estado, jogador):
+    """Jogador a quem o mestre deu o controle da música (estado.djs)."""
+    djs = (estado or {}).get('djs')
+    return isinstance(djs, list) and bool(jogador) and jogador in djs
 
 
 def gerar_para_mesa(ms, pedido, item, jogador):
@@ -939,6 +951,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(200, GERADOR.estado())
             t = GERADOR.trabalho(arg('id'))
             return self._json(200, t) if t else self._json(404, {'erro': 'pedido não encontrado (o servidor reiniciou?)'})
+        m = ROTA_YOUTUBE.match(url.path)
+        if m:
+            return self._youtube(nome_mesa(unquote(m.group(1))), parse_qs(url.query))
         if url.path == '/api/mesas':
             chave = (parse_qs(url.query).get('chave') or [''])[0]
             if not self._mestre_servidor(chave):
@@ -1028,6 +1043,36 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError as e:
             return self._json(500, {'erro': f'não consegui gravar: {e}'})
 
+    def _youtube(self, nome, qs):
+        arg = lambda k: (qs.get(k) or [''])[0]
+        ms = mesa(nome)
+        with ms.lock:
+            dj = controla_musica(ms.estado, arg('jogador')[:64])
+        if not (dj or self._eh_mestre(ms, arg('chave'), arg('como'))):
+            return self._json(403, {'erro': 'só o mestre e quem ele deixar controlam a música'})
+        try:
+            if arg('link'):
+                return self._json(200, {'video': _youtube.do_link(arg('link'))})
+            return self._json(200, {'resultados': _youtube.buscar(arg('q')), 'api': bool(_youtube.chave_api())})
+        except _youtube.ErroBusca as e:
+            return self._json(502, {'erro': str(e)})
+
+    def _post_youtube(self):
+        corpo = self._ler_corpo(4096)
+        if corpo is None:
+            return
+        try:
+            dados = json.loads(corpo.decode('utf-8') or '{}')
+        except (ValueError, UnicodeDecodeError):
+            return self._json(400, {'erro': 'pedido inválido'})
+        if not self._mestre_servidor(dados.get('chave')):
+            return self._json(403, {'erro': 'só o mestre do servidor configura a chave'})
+        try:
+            _youtube.gravar_chave_api(dados.get('chave_api'))
+        except _youtube.ErroBusca as e:
+            return self._json(400, {'erro': str(e)})
+        return self._json(200, {'api': bool(_youtube.chave_api())})
+
     def _post_gerador(self, nome, acao):
         corpo = self._ler_corpo(64 * 1024)
         if corpo is None:
@@ -1063,6 +1108,8 @@ class Handler(SimpleHTTPRequestHandler):
         m = ROTA_GERADOR.match(url.path)
         if m and m.group(2) in ('ligar', 'desligar', 'gerar'):
             return self._post_gerador(nome_mesa(unquote(m.group(1))), m.group(2))
+        if ROTA_YOUTUBE.match(url.path):
+            return self._post_youtube()
         m = ROTA_MESA.match(url.path)
         if not (m and m.group(2) in ('ops', 'evento')):
             return self._json(404, {'erro': 'rota desconhecida'})

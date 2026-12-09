@@ -12,6 +12,7 @@ import { sanitize } from '../js/ui/chat.js';
 import { insideArea, tokensInArea, areaExtent, pathBlocks, tokenVisible, hitDrawing, zoneBlocks, fixedArea } from '../js/ui/layers.js';
 import { initHistory, undo, redo, checkpoint } from '../js/core/history.js';
 import { blockDistance } from '../js/ui/board.js';
+import { normalizarMusica, posicaoNaFila, ondeNaFila, inicioDaFaixa, embaralhar, formatarDuracao, faixaDoItem } from '../js/system/musica.js';
 import { traduzir, mencoes, trocarMencoes, montarPedido, generoDoTexto, tracosDoTexto } from '../js/system/prompt.js';
 import { desenharToken } from '../js/ui/token-maker.js';
 import { danoQueda, mitigacaoQueda, resultadoCabeca, margemDesarme, atalhosPadrao, atalhosDoPersonagem, listarAcoes, acharAcao, contextoDaAcao } from '../js/system/acoes.js';
@@ -386,6 +387,26 @@ eq('distância: token 4×4 até 2 blocos à direita', blockDistance({ x: 0, y: 0
   eq('negativo não briga com o pedido (pediu chifres)', /horns/.test(chifres.pedido.negativo), false);
   eq('refinamento: ligado no Personagem, desligado no Cenário, desligável', [!!elfo.pedido.refinar, !!cen.pedido.refinar, !!montarPedido({ modo: 'personagem', texto: 'x', refinar: false }, cal).pedido.refinar, cena.pedido.refinar],
     [true, false, false, null]);
+}
+
+// --- música: fila e linha do tempo (todos calculam a mesma faixa) ---
+{
+  const f = (id, duracao) => ({ itemId: id, nome: id, fonte: 'arquivo', url: '/x.mp3', ...(duracao && { duracao }) });
+  const m = { fila: [f('a', 10), f('b', 20), f('c', 30)], tocando: true, desde: 1000, repetir: true };
+  eq('formato antigo vira fila de uma', normalizarMusica({ url: '/x.mp3', nome: 'X', itemId: 'i', tocando: true }).fila, [{ itemId: 'i', nome: 'X', fonte: 'arquivo', url: '/x.mp3' }]);
+  eq('sem música', [normalizarMusica(null), normalizarMusica({ fila: [] })], [null, null]);
+  eq('posição: tocando conta do início; pausada fica parada', [posicaoNaFila(m, 16000), posicaoNaFila({ ...m, tocando: false, pausadoEm: 7 }, 99999)], [15, 7]);
+  eq('faixa pela posição', [ondeNaFila(m, 5), ondeNaFila(m, 15), ondeNaFila(m, 59)].map(w => [w.i, w.offset]), [[0, 5], [1, 5], [2, 29]]);
+  eq('repetir: dá a volta na lista', [ondeNaFila(m, 65).i, ondeNaFila(m, 65).offset], [0, 5]);
+  eq('sem repetir: termina', ondeNaFila({ ...m, repetir: false }, 65).fim, true);
+  eq('duração desconhecida segura a fila naquela faixa', [ondeNaFila({ ...m, fila: [f('a', 10), f('b'), f('c', 30)] }, 35).i, ondeNaFila({ ...m, fila: [f('a', 10), f('b'), f('c', 30)] }, 35, { b: 20 }).i], [1, 2]);
+  eq('uma faixa só, sem duração: o player repete', ondeNaFila({ ...m, fila: [f('a')] }, 500), { i: 0, offset: 500, fim: false });
+  eq('início de cada faixa', [0, 1, 2].map(i => inicioDaFaixa(m, i)), [0, 10, 30]);
+  const ordem = embaralhar([1, 2, 3, 4, 5], 2, () => 0.3);
+  eq('aleatório mantém a escolhida na frente e não perde nenhuma', [ordem[0], [...ordem].sort().join()], [3, '1,2,3,4,5']);
+  eq('duração legível', [formatarDuracao(65), formatarDuracao(3723), formatarDuracao(0)], ['1:05', '1:02:03', '0:00']);
+  eq('faixa do YouTube guarda o vídeo, não a URL', faixaDoItem({ id: 'y', nome: 'T', fonte: 'youtube', videoId: 'abc', url: 'https://youtube.com/watch?v=abc', duracao: 90 }),
+    { itemId: 'y', nome: 'T', fonte: 'youtube', videoId: 'abc', duracao: 90 });
 }
 
 // --- criação de token ---

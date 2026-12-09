@@ -93,6 +93,51 @@ def mesa_exemplo():
     }
 
 
+class Musica(unittest.TestCase):
+    """Busca no YouTube (sem rede: funções puras) e quem controla a música."""
+    def test_links(self):
+        yt = servidor._youtube
+        for link in ('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3', 'youtu.be/dQw4w9WgXcQ', 'https://m.youtube.com/shorts/dQw4w9WgXcQ',
+                     'https://music.youtube.com/watch?v=dQw4w9WgXcQ&list=x', 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'):
+            with self.subTest(link):
+                self.assertEqual(yt.id_do_link(link), 'dQw4w9WgXcQ')
+        for nao in ('dQw4w9WgXcQ', 'https://vimeo.com/123', 'https://youtube.com/watch?v=curto', 'tavern music', ''):
+            with self.subTest(nao=nao):
+                self.assertIsNone(yt.id_do_link(nao))
+
+    def test_duracoes(self):
+        s = servidor._youtube.segundos
+        self.assertEqual([s('3:45'), s('1:02:03'), s('PT3M45S'), s('PT1H'), s('P1DT1S'), s('ao vivo'), s('')], [225, 3723, 225, 3600, 86401, None, None])
+
+    def test_pagina_de_resultados(self):
+        v = lambda i, dur=None, **k: {'videoRenderer': {'videoId': i, 'title': {'runs': [{'text': 'Música '}, {'text': i}]},
+                                                        'ownerText': {'runs': [{'text': 'Canal'}]}, **({'lengthText': {'simpleText': dur}} if dur else {}), **k}}
+        dados = {'contents': {'lista': [v('aaaaaaaaaaa', '3:05'), {'shelf': {'itens': [v('bbbbbbbbbbb', '1:00:00')]}},
+                                        v('ccccccccccc'), v('aaaaaaaaaaa', '3:05'), {'videoRenderer': {'videoId': '<script>'}}]}}
+        html = '<html><script>var ytInitialData = ' + json.dumps(dados) + ';</script></html>'
+        r = servidor._youtube.resultados_da_pagina(html)
+        self.assertEqual([(x['videoId'], x['duracao']) for x in r], [('aaaaaaaaaaa', 185), ('bbbbbbbbbbb', 3600)])  # sem ao vivo, sem repetidos
+        self.assertEqual((r[0]['titulo'], r[0]['canal'], r[0]['mini']), ('Música aaaaaaaaaaa', 'Canal', 'https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg'))
+        with self.assertRaises(servidor._youtube.ErroBusca):
+            servidor._youtube.resultados_da_pagina('<html>mudou tudo</html>')
+
+    def test_api_oficial(self):
+        busca = {'items': [{'id': {'videoId': 'aaaaaaaaaaa'}, 'snippet': {'title': 'Rock &amp; Roll', 'channelTitle': 'X'}}, {'id': {'videoId': 'bbbbbbbbbbb'}, 'snippet': {}}]}
+        videos = {'items': [{'id': 'aaaaaaaaaaa', 'contentDetails': {'duration': 'PT2M'}}]}
+        self.assertEqual([(x['titulo'], x['duracao']) for x in servidor._youtube.resultados_da_api(busca, videos)], [('Rock & Roll', 120)])
+
+    def test_quem_controla_a_musica(self):
+        e = {'djs': ['bruno'], 'musica': None, 'playlists': [{'id': 'p1', 'nome': 'A', 'itens': []}]}
+        ops = [{'op': 'set', 'path': ['musica'], 'value': {'fila': []}},
+               {'op': 'ins', 'path': ['playlists'], 'key': 'id', 'value': {'id': 'p2', 'nome': 'B', 'itens': []}, 'after': 'p1'},
+               {'op': 'set', 'path': ['playlists', {'id': 'p1'}, 'nome'], 'value': 'C'}]
+        for op in ops:
+            with self.subTest(op=op['path']):
+                self.assertTrue(servidor.pode(e, 'bruno', op))
+                self.assertFalse(servidor.pode(e, 'ana', op))
+        self.assertFalse(servidor.pode(e, 'bruno', {'op': 'set', 'path': ['djs'], 'value': ['bruno', 'ana']}))  # só o mestre decide
+
+
 class Papeis(unittest.TestCase):
     def test_vista_do_jogador(self):
         v = servidor.vista_jogador(mesa_exemplo(), 'ana')
@@ -279,6 +324,28 @@ class Protocolo(unittest.TestCase):
         nomes = [m['nome'] for m in json.loads(self.req('GET', '/api/mesas?chave=' + chave)[1])['mesas']]
         self.assertNotIn('campanha-do-sul', nomes)
         self.assertEqual(self.req('GET', '/app/omni.apk')[0], 200 if os.path.isfile(servidor.APK) else 404)
+
+    def test_rota_do_youtube(self):
+        yt = servidor._youtube
+        buscar, config = yt.buscar, yt.CONFIG_LOCAL
+        yt.buscar = lambda q: [{'videoId': 'aaaaaaaaaaa', 'titulo': q}]
+        yt.CONFIG_LOCAL = os.path.join(self.tmp.name, 'youtube.local.json')
+        try:
+            fora = {'X-Forwarded-For': '203.0.113.9'}
+            ms = servidor.mesa('som')
+            with ms.lock:
+                ms.estado = {'djs': ['bruno']}
+            self.assertEqual(self.req('GET', '/api/mesa/som/youtube?q=x&jogador=ana', headers=fora)[0], 403)
+            st, txt = self.req('GET', '/api/mesa/som/youtube?q=taverna&jogador=bruno', headers=fora)
+            self.assertEqual((st, json.loads(txt)['resultados'][0]['titulo']), (200, 'taverna'))
+            self.assertEqual(self.req('GET', '/api/mesa/som/youtube?q=x')[0], 200)  # mestre neste PC
+            # a chave da API é do servidor: de fora, sem a chave do servidor, não
+            self.assertEqual(self.req('POST', '/api/mesa/som/youtube', {'chave_api': 'A' * 39}, headers={**fora, 'Content-Type': 'application/json'})[0], 403)
+            st, txt = self.req('POST', '/api/mesa/som/youtube', {'chave_api': 'A' * 39})
+            self.assertEqual((st, json.loads(txt)['api'], yt.chave_api()), (200, True, 'A' * 39))
+            self.assertEqual(self.req('POST', '/api/mesa/som/youtube', {'chave_api': 'não é chave'})[0], 400)
+        finally:
+            yt.buscar, yt.CONFIG_LOCAL = buscar, config
 
     def test_ping(self):
         st, txt = self.req('GET', '/api/ping')

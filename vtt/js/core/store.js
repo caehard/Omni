@@ -30,7 +30,9 @@ export function emptyState() {
     chat: [],                       // mensagens
     regras: {},                     // regras opcionais ligadas/desligadas
     biblioteca: [],                 // { id, tipo: imagem|personagem|musica|outro, nome, url, mini?, token?, descricao?, de, oculto?, origem? }
-    musica: null,                   // { url, nome, itemId, tocando, desde, pausadoEm, volume, repetir } — tocando para todos
+    musica: null,                   // { fila: [{ itemId, nome, fonte, url|videoId, duracao }], nome, playlistId?, tocando, desde, pausadoEm, volume, repetir, aleatorio } — tocando para todos
+    playlists: [],                  // { id, nome, itens: [ids da biblioteca], de }
+    djs: [],                        // jogadores a quem o mestre deu o controle da música
   };
 }
 
@@ -53,6 +55,8 @@ export function migrate(s) {
   }
   if (!Array.isArray(s.biblioteca)) s.biblioteca = [];
   if (s.musica === undefined) s.musica = null;
+  if (!Array.isArray(s.playlists)) s.playlists = [];
+  if (!Array.isArray(s.djs)) s.djs = [];
   s.versao = 2;
   return s;
 }
@@ -144,5 +148,7 @@ export const getActor = id => state.atores.find(a => a.id === id);
 export const library = () => state.biblioteca || [];
 /** Pode mudar/apagar este item da biblioteca? (quem pôs ou o mestre) */
 export const ownsItem = it => !!it && (local.mestre || it.de === local.jogadorId);
+/** Controla a música da mesa (mestre ou quem ele deixou: state.djs)? */
+export const podeMusica = () => local.mestre || (state.djs || []).includes(local.jogadorId);
 /** Endereço seguro para src/href (nada de javascript: vindo de outro jogador). */
 export const safeUrl = u => (typeof u === 'string' && (/^\/api\/mesa\/[\w-]+\/arquivos\/[0-9a-f]{24}\.[a-z0-9]{2,4}$/.test(u) || /^data:(image|audio)\/[\w.+-]+;base64,/.test(u) || /^https?:\/\//.test(u))) ? u : '';

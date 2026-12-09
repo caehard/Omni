@@ -394,7 +394,7 @@ function openHelp() {
       <li>Imagens, personagens, músicas e PDFs da mesa. <b>＋ Adicionar</b> ou arraste arquivos para a aba. Mapas e retratos enviados entram aqui sozinhos.</li>
       <li>Clique num item para: mostrar a todos (mestre), usar como mapa, usar como retrato da ficha, criar token, baixar.</li>
       <li><b>Personagens › Criação de token</b>: escolha a ilustração, arraste e use a roda do mouse para enquadrar, escolha forma e borda e salve (pode aplicar direto numa ficha).</li>
-      <li><b>Músicas</b>: o mestre toca para todos; cada um ajusta o próprio volume no ♪ do topo.</li>
+      <li><b>Músicas</b>: o mestre (e quem ele deixar) toca músicas e playlists para todos, com arquivos ou vídeos do YouTube (aba YouTube da Biblioteca); cada um ajusta o próprio volume no ♪ do topo.</li>
       <li>O que o mestre gera chega oculto (🔒); “Visível para todos” ou “Mostrar a todos” libera.</li></ul>
     <h4>Gerador de imagens (mestre)</h4><ul>
       <li>Roda no PC do mestre (ComfyUI). <b>Ligar gerador</b> na aba; <b>Desligar</b> libera a memória da placa.</li>
