@@ -81,9 +81,12 @@ A **resistência** representa a capacidade do personagem de suportar dano ou res
 O processo é sempre o mesmo:
 
 1. O personagem recebe um valor de dano de um determinado tipo.
-2. Subtraia desse valor a **Resistência** correspondente: **Resistência Geral** para qualquer tipo de dano exceto mental; **Resistência Mental** para dano e efeitos mentais.
-3. Subtraia em seguida a **Absorção** específica daquele tipo de dano (vinda de armaduras, habilidades ou equipamentos — ex.: Absorção Física, Absorção Fogo, Absorção Contundente).
-4. Se ainda restar dano, ele é descontado dos Pontos de Vida (ou aplicado normalmente, no caso de efeitos mentais).
+2. Tome a **Resistência** correspondente: **Resistência Geral** para qualquer tipo de dano exceto mental; **Resistência Mental** para dano e efeitos mentais.
+3. Se o personagem tiver uma **Absorção de valor fixo** que cubra aquele tipo de dano (ex.: armadura com Absorção Física(5)) e ela for **maior** que a Resistência, ela **substitui** a Resistência para esse dano. Com várias absorções fixas, vale a maior.
+4. Some as **Absorções modificadoras** que cubram aquele tipo (ex.: Absorção Fogo(+3); as negativas diminuem).
+5. Subtraia o resultado do dano. Se ainda restar dano, ele é descontado dos Pontos de Vida (ou aplicado normalmente, no caso de efeitos mentais).
+
+> **Exemplos:** com Resistência Geral 3 e uma armadura com Absorção Física(5), um golpe de espada de 8 de dano cortante causa 8 − 5 = **3**. Com Resistência Geral 3 e Absorção Fogo(+3), uma bola de fogo de 9 de dano de fogo causa 9 − 3 − 3 = **3**.
 
 ### Tipos de Resistência
 
@@ -92,7 +95,7 @@ Existem dois tipos principais de resistência:
 - **Resistência Geral:** reduz qualquer tipo de dano, exceto o mental.
 - **Resistência Mental:** reduz ataques ou efeitos que afetam diretamente a mente, como controle mental, ilusões ou dano psíquico.
 
-Além dessas duas categorias, armaduras, poderes, equipamentos ou circunstâncias especiais podem conceder **Absorção** a tipos de dano específicos, como **Absorção Fogo**, **Absorção Veneno** ou **Absorção Física**. A Absorção é sempre aplicada **depois** da Resistência (ver “Absorção” em Itens e Equipamentos).
+Além dessas duas categorias, armaduras, poderes, equipamentos ou circunstâncias especiais podem conceder **Absorção** a tipos de dano específicos, como **Absorção Fogo**, **Absorção Veneno** ou **Absorção Física**. A Absorção de valor fixo substitui a Resistência quando é maior; a Absorção modificadora soma depois (ver “Absorção” em Itens e Equipamentos).
 
 ### Cálculo da Resistência Geral
 

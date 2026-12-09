@@ -2,7 +2,7 @@
 // cabeçalho fixo com retrato, recursos em barras e estatísticas em chips; abas Ações · Atributos · Equipamento ·
 // Habilidades · Poderes · Dados e notas. A ficha imprimível continua em docs/ficha/ficha.html.
 import { CONFIG } from '../system/config.js';
-import { prepareDerived, aptidaoLabel } from '../system/actor.js';
+import { prepareDerived, aptidaoLabel, nomeAbsorcao } from '../system/actor.js';
 import { applyDamage, heal, loseSanity, rest } from '../system/combat.js';
 import { listarAcoes, atalhosDoPersonagem, atalhosPadrao, acharAcao } from '../system/acoes.js';
 import { rollFormula } from '../system/dice.js';
@@ -43,7 +43,7 @@ function structureSig(a) {
   const s = a.system;
   return JSON.stringify([s.aptidoes.map(x => x.id), s.virtudes.length, s.falhas.length, s.habilidades.length, s.poderes.map(p => [p.nome, p.nivel, p.passivo, p.falha]),
     s.inventario.length, s.armas.map(w => [w.nome, w.atributo, w.aptIndex, w.impacto, w.brutal, w.letal, w.bloqueio, w.dano]), (s.armaduras || []).length,
-    Object.keys(s.condicoes).sort(), Object.keys(s.absorcao), a.tipo, a.imagem, a.token, s.recursos.portasDaMorte, s.recursos.morto, sheetAccess(a),
+    Object.keys(s.condicoes).sort(), Object.keys(s.absorcao), Object.keys(s.absorcaoFixa || {}), a.tipo, a.imagem, a.token, s.recursos.portasDaMorte, s.recursos.morto, sheetAccess(a),
     s.atalhos, s.determinacao, s.dominios]);
 }
 
@@ -204,12 +204,14 @@ function pageAtributos(a, d) {
       <button class="icon-btn" data-act="del" data-list="${key}" data-i="${i}" title="Remover">✕</button></div>`).join('')}
       ${s[key].length < 3 ? `<button class="add" data-act="add" data-list="${key}">＋ ${titulo.slice(0, -1).toLowerCase()}</button>` : ''}</div>`;
 
-  const absKeys = Object.keys(s.absorcao);
+  // D40: Fixa = substitui a Resistência se for maior · Mod. = soma (pode ser negativo)
+  const absFixa = s.absorcaoFixa || {};
+  const absKeys = [...new Set(['geral', 'fisico', 'elemental', ...Object.keys(s.absorcao), ...Object.keys(absFixa)])];
   const absTypes = Object.values(CONFIG.tipoDano).filter(t => !absKeys.includes(t.id));
-  const absRows = absKeys.map(k => {
-    const nome = { geral: 'Geral', fisico: 'Física', elemental: 'Elemental' }[k] || CONFIG.tipoDano[k]?.nome || k;
-    const fixo = ['geral', 'fisico', 'elemental'].includes(k);
-    return `<div class="lin"><span class="lin-grow">${nome}</span>${step(`system.absorcao.${k}`, s.absorcao[k], { min: 0, title: 'Absorção ' + nome })}${fixo ? '<span class="icon-btn"></span>' : `<button class="icon-btn" data-act="del-abs" data-id="${k}">✕</button>`}</div>`;
+  const absRows = `<div class="lin abs-cab"><span class="lin-grow"></span><span title="Valor fixo: substitui a Resistência se for maior">Fixa</span><span title="Modificador: soma depois">Mod. ±</span><span class="icon-btn"></span></div>` + absKeys.map(k => {
+    const nome = nomeAbsorcao(k);
+    const base = ['geral', 'fisico', 'elemental'].includes(k);
+    return `<div class="lin"><span class="lin-grow">${nome}</span>${step(`system.absorcaoFixa.${k}`, absFixa[k] ?? 0, { min: 0, title: `Absorção ${nome} (valor fixo)` })}${step(`system.absorcao.${k}`, s.absorcao[k] ?? 0, { title: `Absorção ${nome} (modificador)` })}${base ? '<span class="icon-btn"></span>' : `<button class="icon-btn" data-act="del-abs" data-id="${k}">✕</button>`}</div>`;
   }).join('');
 
   return `<div class="dom-grid">${doms}</div>
@@ -219,7 +221,8 @@ function pageAtributos(a, d) {
         <label class="mini-campo">Língua nativa ${inp('system.dados.idiomaNativo', s.dados.idiomaNativo, { ph: 'ex.: Português' })}</label></section>
       <div class="col">
         <section class="card vf">${listVF('virtudes', 'Virtudes', '⇧')}${listVF('falhas', 'Falhas', '⇩')}</section>
-        <section class="card"><h3>Absorção <small>Res. Geral ${calc('resistenciaGeral', d, a)} · Mental ${calc('resistenciaMental', d, a)}</small></h3>${absRows}
+        <section class="card"><h3>Absorção <small>Res. Geral ${calc('resistenciaGeral', d, a)} · Mental ${calc('resistenciaMental', d, a)}</small></h3>
+          <p class="hint">Fixa: substitui a Resistência se for maior (armaduras são sempre fixas) · Mod.: soma depois.</p>${absRows}
           <div class="add-row"><select data-new="abs">${absTypes.map(t => `<option value="${t.id}">${t.nome}</option>`).join('')}</select><button data-act="add-abs">＋ absorção</button></div></section>
       </div>
     </div>`;
@@ -264,7 +267,7 @@ function pageEquipamento(a, d) {
       <div class="item-campos">
         ${campo('Peso', `<select data-path="system.armaduras.${i}.peso">${pesoOpts(ar.peso)}</select>`)}
         ${campo('Imobilidade', step(`system.armaduras.${i}.imobilidade`, ar.imobilidade, { min: 0, title: 'Imobilidade' }))}
-        <label class="item-largo" title="Valor fixo por tipo: substitui a absorção do personagem naquele tipo se for maior">Absorção<input data-armor-abs="${i}" value="${esc(absTxt(ar.absorcao))}" placeholder="ex.: Cortante 7, Perfurante 7"></label>
+        <label class="item-largo" title="Valor fixo por tipo: substitui a Resistência Geral naquele tipo se for maior">Absorção<input data-armor-abs="${i}" value="${esc(absTxt(ar.absorcao))}" placeholder="ex.: Cortante 7, Perfurante 7"></label>
       </div></article>`).join('');
   const catArm = CONFIG.equipamentos.armaduras.map(x => `<option value="${x.id}">${x.nome} (${x.raridade})</option>`).join('');
   const inv = s.inventario.map((it, i) => `<div class="lin">${inp(`system.inventario.${i}.nome`, it.nome, { ph: 'Item', cls: 'lin-grow' })}
@@ -448,7 +451,7 @@ function onClick(actorId, e) {
     case 'add-apt': update(() => s.aptidoes.push({ id: sel('apt'), especializacao: '', nivel: 1 })); break;
     case 'del-cond': update(() => delete s.condicoes[b.dataset.id]); break;
     case 'add-abs': { const id = sel('abs'); if (id) update(() => { s.absorcao[id] = 0; }); break; }
-    case 'del-abs': update(() => delete s.absorcao[b.dataset.id]); break;
+    case 'del-abs': update(() => { delete s.absorcao[b.dataset.id]; if (s.absorcaoFixa) delete s.absorcaoFixa[b.dataset.id]; }); break;
     case 'add-hab': {
       const def = CONFIG.habilidadeById[sel('hab')];
       if (def) update(() => s.habilidades.push({ ref: def.id, nivel: def.nivelMinimo || 1, grau: def.graus?.[0] }));
@@ -507,7 +510,7 @@ export function openDamageDialog(actorId) {
     <label class="full">Quantidade <input type="number" name="qtd" min="0" value="1"></label>
     <label class="full">Tipo de dano <select name="tipo">${tipos}</select></label>
     <label>Letal <input type="number" name="letal" min="0" value="0"></label>
-    <label>Absorção extra (bloqueio) <input type="number" name="absExtra" min="0" value="0"></label>
+    <label title="Modificador só contra este dano (ex.: sucessos do bloqueio × Impacto + Bloqueio)">Absorção extra (bloqueio) <input type="number" name="absExtra" min="0" value="0"></label>
     <label class="full"><input type="checkbox" name="ignRes"> Ignorar Resistência</label>
     <div class="row full"><button type="submit" class="primary" name="acao" value="dano">Aplicar dano</button>
       <button type="submit" name="acao" value="cura">Curar Vida</button>

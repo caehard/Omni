@@ -55,7 +55,7 @@
    "nome": "Absorção",
    "grupo": "equipamento",
    "temNivel": true,
-   "descricao": "Valor fixo substitui se maior; +N soma; −N subtrai. Por tipo, Física, Elemental ou Geral."
+   "descricao": "Valor fixo substitui a Resistência (Geral; Mental p/ dano mental) se for maior; +N soma depois; −N subtrai. Por tipo, Física, Elemental ou Geral."
   },
   {
    "id": "bloqueio",

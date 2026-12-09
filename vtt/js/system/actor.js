@@ -30,7 +30,8 @@ export function createActor(overrides = {}) {
       inventario: [],
       armas: [],
       armaduras: [],
-      absorcao: { geral: 0, fisico: 0, elemental: 0 },
+      absorcao: { geral: 0, fisico: 0, elemental: 0 }, // modificadores (+N/−N) por tipo — somam (D40)
+      absorcaoFixa: {},                                // valores fixos por tipo (habilidades) — disputam com a Resistência (D40)
       recursos: { vida: null, sanidade: null, pontosEspeciais: null, conjuracao: null, heroicos: null,
         cansaco: 0, grauMorte: 0, sucessosMorte: 0, portasDaMorte: false, morto: false },
       combate: { penalidadeCriticos: 0 },
@@ -160,14 +161,30 @@ export function aptidaoLabel(ap) {
   return ap.especializacao ? `${nome} (${ap.especializacao})` : nome;
 }
 
-/** Absorção total contra um tipo de dano = geral + categoria + específica. */
-export function absorptionFor(actor, tipo) {
-  const ab = actor.system.absorcao || {};
-  const cat = CONFIG.tipoDano[tipo]?.categoria;
-  const atual = num(ab.geral) + (cat ? num(ab[cat]) : 0) + num(ab[tipo]);
-  // armaduras equipadas: absorção de valor fixo — substitui se for maior
-  const armadura = Math.max(0, ...(actor.system.armaduras || []).filter(a => a.equipada).map(a => num(a.absorcao?.[tipo])));
-  return Math.max(atual, armadura);
+const NOME_CHAVE_ABS = { geral: 'Geral', fisico: 'Física', elemental: 'Elemental' };
+export const nomeAbsorcao = k => NOME_CHAVE_ABS[k] || CONFIG.tipoDano[k]?.nome || k;
+
+/**
+ * O que protege contra um tipo de dano (D40):
+ * - a Resistência (Geral; Mental para dano mental) é a base;
+ * - Absorção de **valor fixo** (armadura vestida, habilidade) substitui a Resistência se for maior — vale a maior;
+ * - Absorção **modificador** (+N/−N) soma depois (Geral + categoria + tipo; bloqueio entra como `extra`).
+ * Chaves que se aplicam ao tipo: geral, a categoria (fisico/elemental) e o próprio tipo.
+ * @returns {{resistencia:number, fixa:number, fonteFixa:string, base:number, mod:number, total:number}}
+ */
+export function defesaContra(actor, tipo, { ignorarResistencia = false, ignorarAbsorcao = false, extra = 0 } = {}) {
+  const s = actor.system, d = prepareDerived(actor);
+  const resistencia = ignorarResistencia ? 0 : (tipo === 'mental' ? d.resistenciaMental : d.resistenciaGeral);
+  const chaves = ['geral', CONFIG.tipoDano[tipo]?.categoria, tipo].filter(Boolean);
+  let fixa = 0, fonteFixa = '', mod = 0;
+  if (!ignorarAbsorcao) {
+    const fixas = [...chaves.map(k => [num(s.absorcaoFixa?.[k]), `Absorção ${nomeAbsorcao(k)}`]),
+      ...(s.armaduras || []).filter(a => a.equipada).map(a => [num(a.absorcao?.[tipo]), a.nome || 'armadura'])];
+    for (const [v, fonte] of fixas) if (v > fixa) { fixa = v; fonteFixa = fonte; }
+    mod = chaves.reduce((t, k) => t + num(s.absorcao?.[k]), 0) + num(extra);
+  }
+  const base = Math.max(resistencia, fixa);
+  return { resistencia, fixa, fonteFixa, base, mod, total: Math.max(0, base + mod) };
 }
 
 export const hasSkill = (actor, ref) => actor.system.habilidades.some(h => h.ref === ref);

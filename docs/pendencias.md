@@ -11,7 +11,7 @@ Este arquivo registra as **decisões já tomadas** sobre contradições do livro
 | D3 | Noites em claro | “18 + Resiliência + Resistência” → **18 + 2 × Resiliência** horas (Resistência = domínio Resiliência, conforme D2) | Apêndice |
 | D4 | Cansaço níveis 1–3 | Cada nível reduz em **1 os Pontos de Tempo máximos** | 2.3 Cansaço |
 | D5 | Sobrecarga | Gera Cicatrizes Arcanas = **1 × nível da magia** | 2.6 e 2.8 |
-| D6 | Resistência × Absorção | Dano final = dano − **Resistência Geral** (todo tipo exceto mental) − **Absorção** específica do tipo (armadura/habilidade). Mental usa Resistência Mental | 2.3 Resistência |
+| D6 | Resistência × Absorção | ~~Dano final = dano − Resistência Geral − Absorção~~ → substituída pela **D40** | 2.3 Resistência |
 | D7 | Concentração | Paga conjuração **por ponto de vida perdido** (após resistência/absorção); perder sanidade sempre quebra | 2.6 e 2.8 |
 | D8 | Falha de magia | Teste de **Potência (Controle)**; a rolagem de conjuração é reaproveitada se a magia pedir Potência no efeito (texto do autor) | 2.8 Falha |
 | D9 | Teste de Aptidão | Frase estava invertida (“se **não** possuir… ocorre normalmente”). Corrigido para: possuir nível ≥ exigido → normal; caso contrário, desvantagem = diferença (coerente com o parágrafo seguinte) | 2.2 Teste |
@@ -34,7 +34,7 @@ Este arquivo registra as **decisões já tomadas** sobre contradições do livro
 | D26 | Alcance de armas | “Longo” = **Distante** | 2.5 |
 | D27 | Armas improvisadas | Letal sem sinal: Letal(1)/(2)/(3) | 2.5 |
 | D28 | Dano de morte | Dano que passa de 0 de Vida no mesmo golpe conta como Dano de Morte | 2.3 |
-| D29 | Absorção por tipo | Geral + categoria + tipo específico, somadas; armadura equipada (valor fixo) substitui se for maior | 2.3 / 2.5 |
+| D29 | Absorção por tipo | Valem para um tipo de dano as absorções Geral, da categoria (Física/Elemental) e do próprio tipo (o modo de combinar está na **D40**) | 2.3 / 2.5 |
 | D30 | Ponto Heroico | O dado extra pode usar a Maestria que sobrou | 2.2 |
 | D31 | Virtude/Falha no TTS | Virtude no pior dado, Falha no melhor dado (escolha automática) | TTS |
 | D32 | Cobertura de armadura | Pode ser comprada mais de uma vez (os 5 tipos físicos custam 3 pontos) | Apêndice 4.3 |
@@ -45,6 +45,7 @@ Este arquivo registra as **decisões já tomadas** sobre contradições do livro
 | D37 | Zona → blocos (era P1) | Sempre o **limite de cima** da zona: C = 0, D = 1, L = 3, ML = 7, EL = 15 blocos de distância. Área de diâmetro Longe: pontas a 3 blocos (4 blocos de ponta a ponta). No TTS, a ferramenta de área tem o tamanho em zona (círculo/quadrado centrados e alinhados aos blocos; cone e linha a partir do bloco clicado) ou livre | Apêndice 4.1, cap. 7, TTS |
 | D38 | Aptidão × atributo (era P2) | **Nenhuma aptidão é vinculada a um atributo**: a cada teste o jogador escolhe o atributo. No TTS, o teste de aptidão abre o diálogo com o atributo em branco e só rola depois da escolha | 2.2, TTS |
 | D39 | Dano de queda (era P3) | O dano de queda é **Contundente** (“impacto” no texto do livro = Contundente) | 2.3 |
+| D40 | Absorção fixa × modificador (era P4) | **Fixa** (sem sinal, ex.: Absorção Física(5); armaduras e algumas habilidades) **substitui a Resistência** (Geral; Mental p/ dano mental) contra aquele tipo se for maior; com várias fixas, vale a maior. **Modificador** (+N/−N, ex.: Absorção Fogo(+3); bloqueio) **soma depois**. Dano final = dano − máx(Resistência, fixas) − modificadores. Ex. do autor: RG 3 + Física(5), espada 8 cortante → 3; RG 3 + Fogo(+3), bola de fogo 9 → 3 | 2.3, 2.5, cap. 5 |
 
 ## ❓ Pendências
 
@@ -52,7 +53,7 @@ O TTS usa o que está em “Provisório” até o autor decidir.
 
 | # | Tema | Dúvida | Opções | Provisório no TTS |
 |---|---|---|---|---|
-| P4 | Absorção × Resistência Geral | O autor apontou que o entendimento do TTS sobre como Absorção e Resistência Geral funcionam pode estar errado (afeta dano em geral, queda e bloqueio) | Em revisão com o autor | Dano final = dano − Resistência Geral − Absorção do tipo (D6/D29) |
+| — | — | Nenhuma pendência aberta no momento | — | — |
 
 ### Adiado pelo autor
 - Magias (“Pacotes > Magias”; tipos Mahi, Logi e Centi).

@@ -122,6 +122,7 @@
       "fisico": 0,
       "elemental": 0
     },
+    "absorcaoFixa": {},
     "recursos": {
       "vida": 0,
       "sanidade": 0,

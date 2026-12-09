@@ -189,7 +189,7 @@ def tabela_md(d):
                 hab = '<br>'.join(f'*{h["nome"]}:* {h["descricao"]}' for h in a.get('habilidades', [])) or '—'
                 L.append(f'| {a["nome"]} | {NOME_PESO[a["peso"]]} | {a["imobilidade"]} | {abs_txt} | {hab} |')
             L.append('')
-    L.append('Os escudos são armas (bloqueiam com o próprio Impacto + Bloqueio). As absorções de armadura são **valor fixo**: substituem a absorção do personagem naquele tipo se forem maiores.')
+    L.append('Os escudos são armas (bloqueiam com o próprio Impacto + Bloqueio). As absorções de armadura são **valor fixo**: substituem a Resistência Geral naquele tipo de dano se forem maiores.')
     L.append('')
     L.append('<!-- tabela-equipamentos:fim -->')
     return '\n'.join(L)

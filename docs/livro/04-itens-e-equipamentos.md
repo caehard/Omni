@@ -116,11 +116,11 @@ Representa a proteção que a armadura pode fornecer, alterando sua absorção a
 
 Fora o tipo de dano, a absorção ainda pode vir com três tipos de valores distintos acompanhando sua palavra-chave, cada um indicando uma coisa em particular.
 
-**Valor fixo**: Ocorre quando tem um número sem o sinal positivo ou negativo acompanhando a palavra chave. Exemplos disso são: Absorção Lacerante(5), Absorção Elétrica(6), Absorção Contundente(4). Nesses casos, compara-se o valor indicado na armadura com o valor de absorção atual para aquele tipo de dano no personagem. Se o valor da absorção da armadura for maior do que a absorção do personagem, então a absorção do personagem é substituída pelo da armadura enquanto ele estiver usando ela.
+**Valor fixo**: Ocorre quando tem um número sem o sinal positivo ou negativo acompanhando a palavra chave. Exemplos disso são: Absorção Lacerante(5), Absorção Elétrica(6), Absorção Contundente(4). Nesses casos, compara-se o valor indicado com a **Resistência Geral** do personagem (Resistência Mental, para dano mental). Se o valor fixo for maior, ele **substitui** a Resistência contra aquele tipo de dano enquanto o personagem estiver usando a armadura (ou tiver a habilidade). Havendo mais de uma absorção fixa para o mesmo tipo, vale a maior. Ex.: Resistência Geral 3 e armadura com Absorção Física(5): golpe de espada de 8 de dano cortante → 8 − 5 = 3.
 
-**Modificador positivo**: Ocorre quando tem um número com o sinal positivo acompanhando a palavra-chave. Exemplos disso são: Absorção Lacerante(+2), Absorção Elétrica(+3), Absorção Contundente(+1). Nesses casos, soma-se ao valor da absorção atual daquele tipo de dano o valor indicado na palavra-chave, sendo a absorção final do personagem usando a armadura a soma do valor sem a armadura e o valor da armadura.
+**Modificador positivo**: Ocorre quando tem um número com o sinal positivo acompanhando a palavra-chave. Exemplos disso são: Absorção Lacerante(+2), Absorção Elétrica(+3), Absorção Contundente(+1). Nesses casos, o valor indicado é somado à proteção do personagem contra aquele tipo de dano (a Resistência, ou a absorção fixa que a substituiu). Ex.: Resistência Geral 3 e Absorção Fogo(+3): bola de fogo de 9 de dano de fogo → 9 − 3 − 3 = 3.
 
-**Modificador Negativo**: Ocorre quando tem um número com o sinal negativo acompanhando a palavra-chave. Exemplos disso são: Absorção Lacerante(-2), Absorção Elétrica(-3), Absorção Contundente(-1). Nesses casos, subtrai-se do valor da absorção atual daquele tipo de dano o valor indicado na palavra-chave, sendo a absorção final do personagem usando a armadura a diferença do valor sem a armadura e o valor da armadura.
+**Modificador Negativo**: Ocorre quando tem um número com o sinal negativo acompanhando a palavra-chave. Exemplos disso são: Absorção Lacerante(-2), Absorção Elétrica(-3), Absorção Contundente(-1). Nesses casos, o valor indicado é subtraído da proteção do personagem contra aquele tipo de dano (a Resistência, ou a absorção fixa que a substituiu).
 
 Na tabela abaixo, segue um compilado de uma série de armas e armaduras criadas para facilitar na jogatina, ainda assim, caso seja necessário criar uma arma ou armadura que não esteja na lista, vá até a seção de “Criador de Equipamentos”, no apêndice.
 
@@ -222,6 +222,6 @@ Todos os itens abaixo seguem o **Criador de Equipamentos** (Apêndice 4.3) e gas
 | Manto Etéreo | Leve | 0 | Cortante, Perfurante, Contundente, Lacerante, Alma, Fogo, Gélido (8) | — |
 | Placas do Titã | Pesada | 1 | Compressão (17); Cortante, Perfurante, Contundente, Lacerante (16) | *Inabalável:* O portador não pode ser empurrado nem derrubado por efeitos não mágicos. |
 
-Os escudos são armas (bloqueiam com o próprio Impacto + Bloqueio). As absorções de armadura são **valor fixo**: substituem a absorção do personagem naquele tipo se forem maiores.
+Os escudos são armas (bloqueiam com o próprio Impacto + Bloqueio). As absorções de armadura são **valor fixo**: substituem a Resistência Geral naquele tipo de dano se forem maiores.
 
 <!-- tabela-equipamentos:fim -->

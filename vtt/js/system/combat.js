@@ -1,6 +1,6 @@
 // Regras de combate: dano, sanidade, morte, pontos de tempo e processamento de início de rodada.
 import { CONFIG } from './config.js';
-import { prepareDerived, absorptionFor, rollBase, fatigueForPenalties, hasSkill } from './actor.js';
+import { prepareDerived, defesaContra, rollBase, fatigueForPenalties, hasSkill } from './actor.js';
 import { rollPool } from './dice.js';
 
 const num = v => Number(v) || 0;
@@ -9,8 +9,18 @@ export function roundDurationSeconds(rodada) {
   return 5 * Math.pow(2, Math.floor((Math.max(1, rodada) - 1) / 2));
 }
 
+/** Texto do cálculo: "8 de dano Cortante − Couraça 5 (no lugar da Resistência 3) = 3". */
+function textoDefesa(amount, nomeTipo, df, final) {
+  let txt = `${amount} de dano ${nomeTipo} − ` + (df.fixa > df.resistencia
+    ? `${df.fonteFixa} ${df.fixa} (no lugar da Resistência ${df.resistencia})`
+    : `Resistência ${df.resistencia}`);
+  if (df.mod > 0) txt += ` − Absorção +${df.mod}`;
+  if (df.mod < 0) txt += ` + ${-df.mod} (Absorção −${-df.mod})`;
+  return txt + ` = <b>${final}</b>.`;
+}
+
 /**
- * Aplica dano seguindo D6: dano − Resistência (Geral, ou Mental para dano mental) − Absorção do tipo.
+ * Aplica dano (D40): dano − maior entre Resistência (Geral; Mental p/ dano mental) e Absorção fixa − Absorção modificador.
  * @returns {{final:number, msgs:string[], vidaPerdida:number}}
  */
 export function applyDamage(actor, amount, tipo = 'contundente', opts = {}) {
@@ -18,17 +28,14 @@ export function applyDamage(actor, amount, tipo = 'contundente', opts = {}) {
   const msgs = [];
   amount = Math.max(0, num(amount));
 
+  const df = defesaContra(actor, tipo, { ignorarResistencia: opts.ignorarResistencia, ignorarAbsorcao: opts.ignorarAbsorcao, extra: opts.absorcaoExtra });
+  const final = Math.max(0, amount - df.total);
+  const nomeTipo = CONFIG.tipoDano[tipo]?.nome || tipo;
   if (tipo === 'mental') {
-    const final = Math.max(0, amount - d.resistenciaMental);
-    msgs.push(`Dano mental ${amount} − Resistência Mental ${d.resistenciaMental} = <b>${final}</b> (efeito definido pelo poder; não reduz Vida).`);
+    msgs.push(textoDefesa(amount, nomeTipo, df, final).replace(/\.$/, ' (efeito definido pelo poder; não reduz Vida).'));
     return { final, msgs, vidaPerdida: 0 };
   }
-
-  const resist = opts.ignorarResistencia ? 0 : d.resistenciaGeral;
-  const abs = opts.ignorarAbsorcao ? 0 : absorptionFor(actor, tipo) + num(opts.absorcaoExtra);
-  const final = Math.max(0, amount - resist - abs);
-  const nomeTipo = CONFIG.tipoDano[tipo]?.nome || tipo;
-  msgs.push(`${amount} de dano ${nomeTipo} − Resistência ${resist} − Absorção ${abs} = <b>${final}</b>.`);
+  msgs.push(textoDefesa(amount, nomeTipo, df, final));
   if (final === 0) return { final, msgs, vidaPerdida: 0 };
 
   const antes = num(r.vida);

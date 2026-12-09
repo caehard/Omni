@@ -3,7 +3,7 @@ import { loadConfig, CONFIG } from '../js/system/config.js';
 import { rollPool, setRandom, applyMaestria, dieForDomain, addHeroicDie, applyVirtue, applyFlaw } from '../js/system/dice.js';
 import { createActor, prepareDerived, spentPoints, levelFromPoints } from '../js/system/actor.js';
 import { applyDamage, deathRoll, spendAction, processRoundStart, roundDurationSeconds, loseSanity, rest, actionCost } from '../js/system/combat.js';
-import { absorptionFor } from '../js/system/actor.js';
+import { defesaContra } from '../js/system/actor.js';
 import { parseExtra } from '../js/ui/roll-dialog.js';
 import { diff, applyOps, clone, keyOf } from '../js/core/sync-ops.js';
 import { SyncClient } from '../js/core/sync-client.js';
@@ -82,7 +82,7 @@ a.system.recursos.cansaco = 0;
 a.system.recursos.vida = 7;
 a.system.absorcao.cortante = 1;
 let res = applyDamage(a, 6, 'cortante');
-eq('dano 6 − resist 3 − absorção 1 = 2', res.final, 2);
+eq('dano 6 − resist 3 − absorção +1 = 2', res.final, 2);
 eq('vida após dano', a.system.recursos.vida, 5);
 res = applyDamage(a, 6, 'fogo');
 eq('dano de fogo ignora absorção cortante (6 − 3 = 3)', res.final, 3);
@@ -121,15 +121,29 @@ b.system.recursos.sanidade = 2; b.system.condicoes.concentracao = 1;
 const sm = loseSanity(b, 1);
 eq('perder sanidade quebra concentração', !!b.system.condicoes.concentracao, false);
 
-// --- armaduras (valor fixo) ---
-const c = createActor({ system: { dominios: { fortitude: 1, resiliencia: 1, mental: 1, controle: 0 } } });
-c.system.absorcao.cortante = 2;
-c.system.armaduras = [{ nome: 'Couraça', peso: 'leve', imobilidade: 1, absorcao: { cortante: 7, perfurante: 7 }, equipada: true }];
-eq('armadura substitui absorção menor (7 > 2)', absorptionFor(c, 'cortante'), 7);
-eq('armadura não cobre fogo', absorptionFor(c, 'fogo'), 0);
+// --- absorção fixa × modificador (D40) ---
+const c = createActor({ system: { dominios: { fortitude: 1, resiliencia: 2, mental: 1, controle: 0 } } });
+const fisica = v => ({ cortante: v, contundente: v, compressao: v, perfurante: v, lacerante: v });
+c.system.armaduras = [{ nome: 'Couraça', peso: 'leve', imobilidade: 1, absorcao: fisica(5), equipada: true }];
+c.system.recursos.vida = 20;
+eq('exemplo do autor: Física(5) no lugar da Res. Geral 3 → 8 − 5 = 3', applyDamage(c, 8, 'cortante').final, 3);
+c.system.absorcao.fogo = 3;
+eq('exemplo do autor: Fogo(+3) com Res. Geral 3 → 9 − 3 − 3 = 3', applyDamage(c, 9, 'fogo').final, 3);
+eq('fixa menor que a Resistência não muda nada', (c.system.armaduras[0].absorcao = fisica(2), defesaContra(c, 'cortante').base), 3);
+c.system.absorcaoFixa = { fisico: 4 };
+eq('fixa da habilidade (Física 4) vale para cortante', defesaContra(c, 'cortante').base, 4);
+c.system.armaduras[0].absorcao = fisica(6);
+eq('entre várias fixas vale a maior', [defesaContra(c, 'cortante').base, defesaContra(c, 'cortante').fonteFixa], [6, 'Couraça']);
+c.system.absorcao.fisico = 1;
+eq('modificador soma em cima da fixa (6 + 1)', defesaContra(c, 'perfurante').total, 7);
+eq('bloqueio entra como modificador', defesaContra(c, 'perfurante', { extra: 4 }).total, 11);
+c.system.absorcao.fisico = -2;
+eq('modificador negativo diminui (6 − 2)', defesaContra(c, 'perfurante').total, 4);
+eq('fixa física não cobre fogo (Res. 3 + 3)', defesaContra(c, 'fogo').total, 6);
+eq('ignorar Resistência mantém a fixa', defesaContra(c, 'cortante', { ignorarResistencia: true }).base, 6);
 eq('imobilidade da armadura', prepareDerived(c).imobilidade, 1);
 c.system.armaduras[0].equipada = false;
-eq('armadura desequipada não conta', absorptionFor(c, 'cortante'), 2);
+eq('armadura desequipada não conta (fica a fixa 4 da habilidade)', defesaContra(c, 'cortante').base, 4);
 
 // --- recuperação ---
 const e = createActor({ system: { dominios: { fortitude: 1, resiliencia: 2, mental: 1, controle: 0 }, atributos: { vitalidade: 3, raciocinio: 3 } } });

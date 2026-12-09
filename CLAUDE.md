@@ -5,7 +5,7 @@ Sistema de RPG **autoral** (em testes) + **mesa virtual própria ("TTS")** para 
 ## Regras de trabalho (pedidas pelo autor)
 
 1. **Toda mudança deve ser commitada e enviada** para `https://github.com/caehard/Omni` (branch `main`). Mensagens de commit em português.
-2. **Em caso de dúvida sobre regras, pergunte ao autor antes de assumir.** O livro tem contradições conhecidas. Registre decisões e pendências em [`docs/pendencias.md`](docs/pendencias.md) (decisões D1–D39 até agora; pendência aberta P4).
+2. **Em caso de dúvida sobre regras, pergunte ao autor antes de assumir.** O livro tem contradições conhecidas. Registre decisões e pendências em [`docs/pendencias.md`](docs/pendencias.md) (decisões D1–D40 até agora; nenhuma pendência aberta).
 3. Ao propor opções de regra, ofereça alternativas concretas (o autor escolhe).
 
 ## Estrutura
@@ -69,7 +69,7 @@ python tools/montar_apk.py     # app Android → dist/omni.apk
 - Rola **Atributo + 1** dados; tipo do dado pelo nível do **Domínio** (−1 d100, 0 d20, 1 d12, 2 d10, 3 d8, 4 d6, 5 d4, 6 d2). Dado ≤ ND = sucesso; 1 natural = crítico. Teste: sucessos ≥ NS. Disputa: mais sucessos vence.
 - 4 Domínios × 2 Atributos: Fortitude (Força, Destreza), Resiliência (Vitalidade, Ritmo), Mental (Raciocínio, Instinto), Controle (Potência, Reserva).
 - Vida = 1 + Resiliência + 2×Vitalidade · Sanidade = Determinação + 1 · PT = 1 + Ritmo + Resiliência − cansaço(1–3) · Evasão = 7 − Fortitude · Resistência Geral/Mental = triangular do domínio · Pontos Especiais = 1 + Reserva · Conjuração = Controle · Slots = Força + 5 · Heroicos = 2 × nível.
-- Dano final = dano − Resistência (Geral, ou Mental p/ dano mental) − Absorção do tipo (armadura = valor fixo, substitui se maior).
+- Dano final (D40) = dano − **máx(Resistência, Absorções fixas do tipo)** − Absorções modificadoras (+N/−N, bloqueio). Resistência = Geral, ou Mental p/ dano mental; armaduras são fixas. `defesaContra` em `system/actor.js`; na ficha, `system.absorcaoFixa` (fixas) e `system.absorcao` (modificadores).
 - Recuperação: rápida (leve +1), curta (leve +3, grave +1, letal nada), prolongada (tudo).
 - Distâncias em zonas; no mapa, blocos 2×2 e distância Manhattan em blocos (0 C, 1 D, 2–3 L, 4–7 ML, 8–15 EL, 16+ FC).
 
@@ -79,7 +79,7 @@ python tools/montar_apk.py     # app Android → dist/omni.apk
 - **Multiplayer por link** (2026-11-24): `servidor.py` + SSE/POST, várias mesas (`?mesa=`), nome do jogador, presença, convite, reconexão. Alvo é por jogador.
 - **Jogar online + papéis** (2026-11-24): `jogar-online.bat` abre túnel cloudflared e mostra o link; mestre × jogador com permissões conferidas no servidor (donos das fichas via 🔑, fichas/tokens ocultos, `permissao` ver/nenhum, estimativa de vida, sussurros `/s`, `/m`, rolagem secreta `/gr`), link de co-mestre, “ver como jogador”, HTML do chat filtrado. Identidade do jogador = `omni-jogador-id` no localStorage.
 - **Pesquisa de diferenciais** (pedido do autor): o que mais se elogia em VTTs — entrar por link sem conta (Owlbear), desenho tipo quadro branco e névoa de guerra (lista “mínimo” dos fóruns), dados animados (Dice So Nice, módulo muito instalado no Foundry), régua ao arrastar (Drag Ruler), música/ambiente (Alchemy).
-- **D38**: nenhuma aptidão é vinculada a atributo (o teste pergunta). **D39**: queda é Contundente. **Pendência aberta: P4** — revisar com o autor como Absorção e Resistência Geral funcionam (o entendimento atual do TTS pode estar errado). Adiados pelo autor: magias (tipos Mahi/Logi/Centi), Investigação e Exploração, Uso de Classes, Cidades.
+- **D38**: nenhuma aptidão é vinculada a atributo (o teste pergunta). **D39**: queda é Contundente. **D40** (era P4): Absorção fixa substitui a Resistência se for maior; modificador soma depois. Adiados pelo autor: magias (tipos Mahi/Logi/Centi), Investigação e Exploração, Uso de Classes, Cidades.
 
 - **Melhorias do VTT** (pedido do autor: ficar “fluido e completo como Roll20/Foundry”, mantendo o visual atual refinado). Plano em 4 pacotes, nesta ordem:
   1. ✅ Mapa e tokens: cenas, tamanhos, menu do token, ícones de condição, seleção múltipla, ping, desfazer.
