@@ -9,7 +9,7 @@ import { net, mesaApi, quemPede } from '../core/net.js';
 import { esc, toast } from './dom.js';
 import { abrirItem, selecionarAba } from './library.js';
 
-const g = { modo: 'cenario', enquadramento: '', estilo: 'fantasia', proporcao: '', texto: '', nome: '', quantidade: 1, semente: '',
+const g = { modo: 'cenario', enquadramento: '', estilo: 'fantasia', proporcao: '', texto: '', nome: '', quantidade: 1, semente: '', refinar: null, // null = padrão do modo
   extraRefs: [], cenarioRef: null, editarFinal: false, positivoFinal: '', negativoExtra: '' };
 let el, status = null, statusTimer = null, enviando = false;
 const trabalhos = []; // { id, rotulo, modelo, estado, decorrido, estimado, urls, erro }
@@ -38,6 +38,7 @@ export function initGenerator(container) {
       <label>Quantas <select data-quantidade>${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join('')}</select></label>
       <label>Semente <input data-semente inputmode="numeric" placeholder="aleatória" size="9"></label>
     </div>
+    <label class="tp-check" data-refinar-label title="Segunda passada em resolução 1,5× maior: rosto, olhos e roupa bem mais nítidos (+10 a 15 s por imagem)"><input type="checkbox" data-refinar> Refinar detalhes</label>
     <details class="ger-avancado"><summary>Avançado: texto enviado ao modelo</summary>
       <p class="hint" data-modelo-info></p>
       <textarea data-final rows="5" readonly></textarea>
@@ -188,8 +189,11 @@ function renderPrevia() {
   fin.readOnly = !g.editarFinal;
   if (!g.editarFinal || !g.positivoFinal) fin.value = r.pedido.positivo;
   const nomes = { sdxl: 'SDXL (DreamShaper XL Lightning)', qwen: 'Qwen-Image-Edit-2511 (lê as imagens de referência)' };
-  const dur = status?.duracoes?.[r.pedido.modelo];
-  el.querySelector('[data-modelo-info]').textContent = `Modelo: ${nomes[r.pedido.modelo]} · ${r.pedido.largura}×${r.pedido.altura} · ${r.pedido.passos} passos${dur ? ` · última levou ${Math.round(dur)} s` : r.pedido.modelo === 'qwen' ? ' · ~3 min; a primeira da sessão ~10–15 min (carrega o modelo)' : ''}`;
+  const dur = status?.duracoes?.[r.pedido.modelo + (r.pedido.refinar ? '+refinar' : '')];
+  const modo = cal().modos.find(m => m.id === g.modo);
+  el.querySelector('[data-refinar-label]').hidden = r.pedido.modelo !== 'sdxl';
+  el.querySelector('[data-refinar]').checked = !!(g.refinar ?? modo?.refinar);
+  el.querySelector('[data-modelo-info]').textContent = `Modelo: ${nomes[r.pedido.modelo]} · ${r.pedido.largura}×${r.pedido.altura}${r.pedido.refinar ? ` → refinada ${Math.round(r.pedido.largura * r.pedido.refinar.escala)}×${Math.round(r.pedido.altura * r.pedido.refinar.escala)}` : ''} · ${r.pedido.passos} passos${dur ? ` · última levou ${Math.round(dur)} s` : r.pedido.modelo === 'qwen' ? ' · ~3 min; a primeira da sessão ~10–15 min (carrega o modelo)' : ''}`;
   el.querySelector('[data-avisos]').innerHTML = r.avisos.map(a => `<p class="hint">⚠ ${esc(a)}</p>`).join('');
 }
 
@@ -201,6 +205,7 @@ function onInput(e) {
   else if ('proporcao' in d) g.proporcao = e.target.value;
   else if ('quantidade' in d) g.quantidade = +e.target.value;
   else if ('semente' in d) g.semente = e.target.value.replace(/\D/g, '');
+  else if ('refinar' in d) g.refinar = e.target.checked;
   else if ('editar' in d) { g.editarFinal = e.target.checked; g.positivoFinal = el.querySelector('[data-final]').value; }
   else if ('final' in d) { g.positivoFinal = e.target.value; return; }
   else if ('negativo' in d) g.negativoExtra = e.target.value;
@@ -213,7 +218,7 @@ function onInput(e) {
 function onClick(e) {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.modo) { g.modo = b.dataset.modo; g.enquadramento = ''; renderTudo(); }
+  if (b.dataset.modo) { g.modo = b.dataset.modo; g.enquadramento = ''; g.refinar = null; renderTudo(); }
   else if (b.dataset.enquadramento) { g.enquadramento = b.dataset.enquadramento; renderTudo(); }
   else if (b.dataset.tirar) { g.extraRefs = g.extraRefs.filter(id => id !== b.dataset.tirar); renderRefs(); renderPrevia(); }
   else if (b.dataset.tirarcen != null) { g.cenarioRef = null; renderRefs(); renderPrevia(); }

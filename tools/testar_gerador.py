@@ -60,6 +60,20 @@ class Fluxos(unittest.TestCase):
         self.assertEqual((k['seed'], k['steps'], k['cfg'], k['sampler_name'], k['scheduler']), (7, 6, 2.0, 'dpmpp_sde', 'karras'))
         self.assertEqual(f['3']['inputs']['text'], 'people')
         self.assertEqual(f['7']['class_type'], 'SaveImage')
+        self.assertEqual(f['7']['inputs']['images'], ['6', 0])  # sem refinamento
+        self.assertIsNone(p['refinar'])
+
+    def test_fluxo_sdxl_refinado(self):
+        p = gerador.normalizar({'modelo': 'sdxl', 'positivo': 'elf', 'semente': 7, 'refinar': {'escala': 9, 'denoise': 0.45, 'passos': 6}})
+        self.assertEqual(p['refinar'], {'escala': 2.0, 'denoise': 0.45, 'passos': 6})  # limitado
+        f = gerador.fluxo_sdxl(p, MODELOS)
+        self.assertEqual(f['8']['inputs']['image'], ['6', 0])          # amplia a primeira imagem
+        self.assertEqual(f['9']['inputs']['pixels'], ['8', 0])
+        k = f['10']['inputs']
+        self.assertEqual((k['latent_image'], k['denoise'], k['seed']), (['9', 0], 0.45, 8))
+        self.assertEqual(f['7']['inputs']['images'], ['11', 0])        # salva a refinada
+        self.assertEqual(gerador.chave_duracao(p), 'sdxl+refinar')
+        self.assertIsNone(gerador.normalizar({'modelo': 'qwen', 'positivo': 'x', 'refs': ['a'], 'refinar': {'escala': 1.5}})['refinar'])
 
     def test_fluxo_qwen_com_referencias(self):
         p = gerador.normalizar({'modelo': 'qwen', 'positivo': 'Aria na ponte', 'refs': ['a', 'b'], 'passos': 4, 'cfg': 1, 'shift': 3.1, 'semente': 5})
@@ -261,6 +275,15 @@ class Integracao(unittest.TestCase):
         self.assertEqual(servidor.ler_arquivo(t['urls'][0])[1], 'image/png')
         # o jogador não recebe o que está oculto
         self.assertEqual([i['id'] for i in servidor.vista_jogador(servidor.mesa('camp').estado, 'ana')['biblioteca']], ['velho'])
+
+    def test_refinada_vai_uma_por_vez(self):
+        antes = set(FalsoComfy.prompts)
+        t = self.gerar({'modelo': 'sdxl', 'positivo': 'elf', 'quantidade': 3, 'semente': 5, 'refinar': {'escala': 1.5, 'denoise': 0.45, 'passos': 6}},
+                       {'tipo': 'personagem', 'nome': 'Elfa'})
+        self.assertEqual(t['estado'], 'pronto', t)
+        novos = [FalsoComfy.prompts[k] for k in FalsoComfy.prompts if k not in antes]
+        self.assertEqual([f['4']['inputs']['batch_size'] for f in novos], [1, 1, 1])
+        self.assertEqual(sorted(f['5']['inputs']['seed'] for f in novos), [5, 1005, 2005])
 
     def test_cena_com_personagens_envia_as_referencias(self):
         _, txt, _ = self.req('POST', '/api/mesa/camp/arquivos', png((1, 2, 3)), {'Content-Type': 'image/png'}, bruto=True)

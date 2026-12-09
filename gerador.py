@@ -85,12 +85,27 @@ def normalizar(pedido):
         'semente': _int(semente, 0, 2**48, 0) if semente not in (None, '') else random.randrange(2**48),
         'quantidade': _int(pedido.get('quantidade'), 1, 4, 1),
         'refs': refs,
+        'refinar': _refinar(pedido.get('refinar')) if modelo == 'sdxl' else None,
     }
 
 
+def _refinar(r):
+    """Segunda passada ("hires fix") do SDXL: amplia e redesenha com pouco ruído. None = desligada."""
+    if not isinstance(r, dict):
+        return None
+    return {'escala': _num(r.get('escala'), 1.0, 2.0, 1.5), 'denoise': _num(r.get('denoise'), 0.1, 0.8, 0.45),
+            'passos': _int(r.get('passos'), 1, 30, 6)}
+
+
+def chave_duracao(p):
+    """Tempo medido por tipo de pedido (o refinamento quase dobra o do SDXL)."""
+    return p['modelo'] + ('+refinar' if p.get('refinar') else '')
+
+
 def fluxo_sdxl(p, modelos):
-    """Texto -> imagem com um checkpoint SDXL. Gera p['quantidade'] imagens de uma vez (lote)."""
-    return {
+    """Texto -> imagem com um checkpoint SDXL. Gera p['quantidade'] imagens de uma vez (lote).
+    Com p['refinar']: amplia a imagem (lanczos) e passa de novo pelo modelo com pouco ruído — mais detalhe no rosto."""
+    f = {
         '1': {'class_type': 'CheckpointLoaderSimple', 'inputs': {'ckpt_name': modelos['sdxl']}},
         '2': {'class_type': 'CLIPTextEncode', 'inputs': {'clip': ['1', 1], 'text': p['positivo']}},
         '3': {'class_type': 'CLIPTextEncode', 'inputs': {'clip': ['1', 1], 'text': p['negativo']}},
@@ -102,6 +117,17 @@ def fluxo_sdxl(p, modelos):
         '6': {'class_type': 'VAEDecode', 'inputs': {'samples': ['5', 0], 'vae': ['1', 2]}},
         '7': {'class_type': 'SaveImage', 'inputs': {'images': ['6', 0], 'filename_prefix': 'omni/sdxl'}},
     }
+    r = p.get('refinar')
+    if r:
+        f['8'] = {'class_type': 'ImageScaleBy', 'inputs': {'image': ['6', 0], 'upscale_method': 'lanczos', 'scale_by': r['escala']}}
+        f['9'] = {'class_type': 'VAEEncode', 'inputs': {'pixels': ['8', 0], 'vae': ['1', 2]}}
+        f['10'] = {'class_type': 'KSampler', 'inputs': {
+            'model': ['1', 0], 'positive': ['2', 0], 'negative': ['3', 0], 'latent_image': ['9', 0],
+            'seed': p['semente'] + 1, 'steps': r['passos'], 'cfg': p['cfg'],
+            'sampler_name': p['sampler'], 'scheduler': p['scheduler'], 'denoise': r['denoise']}}
+        f['11'] = {'class_type': 'VAEDecode', 'inputs': {'samples': ['10', 0], 'vae': ['1', 2]}}
+        f['7']['inputs']['images'] = ['11', 0]
+    return f
 
 
 def fluxo_qwen(p, modelos, imagens, semente=None):
@@ -299,6 +325,9 @@ class Gerador:
                     raise ValueError('não achei uma das imagens de referência')
                 nomes.append(self.enviar_imagem(*ref))
             fluxos = [fluxo_qwen(p, modelos, nomes, semente=p['semente'] + i) for i in range(p['quantidade'])]
+        elif p['refinar'] and p['quantidade'] > 1:
+            # refinada, a imagem fica 1,5× maior: uma por vez (um lote de 4 nesse tamanho estoura os 12 GB da placa)
+            fluxos = [fluxo_sdxl({**p, 'quantidade': 1, 'semente': p['semente'] + 1000 * i}, modelos) for i in range(p['quantidade'])]
         else:
             fluxos = [fluxo_sdxl(p, modelos)]
         ids = []
@@ -308,7 +337,7 @@ class Gerador:
             except urllib.error.HTTPError as e:
                 raise ValueError(_erro_comfy(e)) from None
             ids.append(r['prompt_id'])
-        t = {'id': uuid.uuid4().hex[:12], 'prompts': ids, 'modelo': p['modelo'], 'estado': 'fila', 'criado': time.time(),
+        t = {'id': uuid.uuid4().hex[:12], 'prompts': ids, 'modelo': p['modelo'], 'chave': chave_duracao(p), 'estado': 'fila', 'criado': time.time(),
              'inicio': None, 'semente': p['semente'], 'urls': [], 'erro': None, 'pedido': pedido}
         with self.lock:
             self.trabalhos[t['id']] = t
@@ -354,7 +383,7 @@ class Gerador:
             t['estado'], t['erro'] = 'erro', f'falha ao guardar: {e}'
             print(f'[gerador] {e}', file=sys.stderr)
             return
-        self.duracoes[t['modelo']] = round(time.time() - (t['inicio'] or t['criado']), 1)
+        self.duracoes[t['chave']] = round(time.time() - (t['inicio'] or t['criado']), 1)
         t['estado'] = 'pronto'
 
     def trabalho(self, tid):
@@ -363,7 +392,7 @@ class Gerador:
             return None
         r = {k: t[k] for k in ('id', 'modelo', 'estado', 'urls', 'erro', 'semente')}
         r['decorrido'] = round(time.time() - (t['inicio'] or t['criado']), 1)
-        r['estimado'] = self.duracoes.get(t['modelo'])
+        r['estimado'] = self.duracoes.get(t['chave'])
         return r
 
 

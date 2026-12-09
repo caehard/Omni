@@ -12,7 +12,7 @@ import { sanitize } from '../js/ui/chat.js';
 import { insideArea, tokensInArea, areaExtent, pathBlocks, tokenVisible, hitDrawing, zoneBlocks, fixedArea } from '../js/ui/layers.js';
 import { initHistory, undo, redo, checkpoint } from '../js/core/history.js';
 import { blockDistance } from '../js/ui/board.js';
-import { traduzir, mencoes, trocarMencoes, montarPedido } from '../js/system/prompt.js';
+import { traduzir, mencoes, trocarMencoes, montarPedido, generoDoTexto, tracosDoTexto } from '../js/system/prompt.js';
 import { desenharToken } from '../js/ui/token-maker.js';
 import { danoQueda, mitigacaoQueda, resultadoCabeca, margemDesarme, atalhosPadrao, atalhosDoPersonagem, listarAcoes, acharAcao, contextoDaAcao } from '../js/system/acoes.js';
 import { autoPenalties, contextoDaAptidao } from '../js/system/actor.js';
@@ -344,20 +344,22 @@ eq('distância: token 4×4 até 2 blocos à direita', blockDistance({ x: 0, y: 0
 {
   const cal = (await import('../js/system/config.js')).CONFIG.gerador;
   eq('glossário: português vira inglês, nomes ficam', traduzir('Taverna escura com lareira acesa, Valdric e mesas de madeira', cal.glossario),
-    'tavern dark with fireplace lit, Valdric and tables wooden');
+    'dark tavern with lit fireplace, Valdric and wooden tables');
   eq('glossário: expressões primeiro e plural/feminino', traduzir('elfa arqueira de cabelo prateado no pôr do sol. Floresta sombria', cal.glossario),
-    'elf woman archer hair silver in sunset, dark forest');
-  eq('glossário: plural de substantivo, adjetivo não', traduzir('elfas guerreiras, lobos cinzentos e ruínas antigas', cal.glossario), 'elf women warriors, wolves grey and ruins ancient');
+    'elf woman archer with silver hair in sunset, dark forest');
+  eq('glossário: plural de substantivo, adjetivo não', traduzir('elfas guerreiras, lobos cinzentos e ruínas antigas', cal.glossario), 'elf women warriors, grey wolves and ancient ruins');
+  eq('glossário: ordem do inglês (material vira prefixo; o resto vira "with")', traduzir('machado de batalha, mago de túnica preta, escudo de madeira, taverna de pedra', cal.glossario),
+    'battle axe, wizard with black tunic, wooden shield, stone tavern');
   const pers = [{ id: 'p1', nome: 'Aria', url: '/a.png', descricao: 'elfa de capa verde.' }, { id: 'p2', nome: 'Bandido Caolho', url: '/b.png' }, { id: 'p3', nome: 'Ari', url: '/c.png' }];
   eq('menções: @Nome com espaço, sem confundir Ari com Aria', mencoes('@Aria luta com @bandido caolho e @Ari; e-mail@x', pers).map(p => p.id), ['p1', 'p2', 'p3']);
   eq('trocar menções', trocarMencoes('@Aria e @Bandido Caolho', pers, p => `[${p.id}]`), '[p1] e [p2]');
   const cen = montarPedido({ modo: 'cenario', texto: 'taverna escura', estilo: 'aquarela', quantidade: 2 }, cal);
-  eq('cenário: SDXL em paisagem com o texto-base', [cen.pedido.modelo, cen.pedido.largura, cen.pedido.altura, cen.pedido.quantidade, cen.pedido.positivo.startsWith('fantasy environment concept art, wide establishing shot of tavern dark'), /watercolor/.test(cen.pedido.positivo), /people/.test(cen.pedido.negativo)],
+  eq('cenário: SDXL em paisagem com o texto-base', [cen.pedido.modelo, cen.pedido.largura, cen.pedido.altura, cen.pedido.quantidade, cen.pedido.positivo.startsWith('fantasy environment concept art, wide establishing shot of dark tavern'), /watercolor/.test(cen.pedido.positivo), /people/.test(cen.pedido.negativo)],
     ['sdxl', 1344, 768, 2, true, true, true]);
   const mapa = montarPedido({ modo: 'cenario', enquadramento: 'mapa', texto: 'masmorra' }, cal);
   eq('cenário › mapa visto de cima: quadrado e vista de cima', [mapa.pedido.largura, mapa.pedido.altura, /top-down battle map/.test(mapa.pedido.positivo)], [1024, 1024, true]);
   const per = montarPedido({ modo: 'personagem', texto: 'anão ferreiro', nome: 'Borin' }, cal);
-  eq('personagem: retrato, vira item "personagem" com a aparência', [per.pedido.modelo, per.pedido.altura > per.pedido.largura, per.item.tipo, per.item.nome, per.item.descricao, /plain light grey background/.test(per.pedido.positivo)],
+  eq('personagem: retrato, vira item "personagem" com a aparência', [per.pedido.modelo, per.pedido.altura > per.pedido.largura, per.item.tipo, per.item.nome, per.item.descricao, /plain light grey studio background/.test(per.pedido.positivo)],
     ['sdxl', true, 'personagem', 'Borin', 'anão ferreiro', true]);
   const sem = montarPedido({ modo: 'cena', texto: 'uma batalha', personagens: pers }, cal);
   eq('cena sem referência: usa o SDXL', sem.pedido.modelo, 'sdxl');
@@ -369,6 +371,21 @@ eq('distância: token 4×4 até 2 blocos à direita', blockDistance({ x: 0, y: 0
   eq('cena: no máximo 3 imagens (2 personagens + cenário)', [muitos.pedido.refs.length, muitos.avisos.length], [3, 1]);
   eq('texto final editado à mão vale', montarPedido({ modo: 'cenario', texto: 'x', positivoFinal: 'my own prompt' }, cal).pedido.positivo, 'my own prompt');
   eq('semente fixa', montarPedido({ modo: 'cenario', texto: 'x', semente: '42' }, cal).pedido.semente, 42);
+
+  // personagem: pedido primeiro e com peso, gênero e traços de raça (testado no ComfyUI em 2026-12-09)
+  const pc = cal.personagens;
+  eq('gênero pelo português', ['elfa arqueira', 'mago elfo', 'anã guerreira', 'elfa e anão', 'druida'].map(t => generoDoTexto(t, pc)),
+    ['feminino', 'masculino', 'feminino', null, null]);
+  eq('traços: half-elf não conta como elf', tracosDoTexto('half-elf bard', pc.racas).positivo.length, 1);
+  eq('traços: anão ganha corpo atarracado e evita orelha de elfo', [/stocky/.test(tracosDoTexto('dwarf smith', pc.racas).positivo[0]), /pointed ears/.test(tracosDoTexto('dwarf smith', pc.racas).negativo[0])], [true, true]);
+  const elfo = montarPedido({ modo: 'personagem', texto: 'Um mago elfo, com túnica preta e chapéu preto' }, cal);
+  eq('personagem: o pedido vem primeiro, com peso', /^\(.*wizard elf.*:1\.3\), \(male, man:1\.2\), \(pointed elf ears/.test(elfo.pedido.positivo), true);
+  const ana = montarPedido({ modo: 'personagem', texto: 'anã guerreira com machado' }, cal);
+  eq('personagem feminina evita barba; anã evita orelha de elfo', [/beard/.test(ana.pedido.negativo), /pointed ears/.test(ana.pedido.negativo), /female, woman/.test(ana.pedido.positivo)], [true, true, true]);
+  const chifres = montarPedido({ modo: 'personagem', texto: 'anã com chifres' }, cal);
+  eq('negativo não briga com o pedido (pediu chifres)', /horns/.test(chifres.pedido.negativo), false);
+  eq('refinamento: ligado no Personagem, desligado no Cenário, desligável', [!!elfo.pedido.refinar, !!cen.pedido.refinar, !!montarPedido({ modo: 'personagem', texto: 'x', refinar: false }, cal).pedido.refinar, cena.pedido.refinar],
+    [true, false, false, null]);
 }
 
 // --- criação de token ---

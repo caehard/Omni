@@ -18,12 +18,39 @@ export function traduzir(texto, glossario) {
   const mapa = o => new Map(Object.entries(o || {}).filter(([k]) => !k.startsWith('_')).map(([k, v]) => [semAcento(k), v]));
   const pal = mapa(glossario.palavras), adj = mapa(glossario.adjetivos);
   // [forma em português, é plural?]: plural em português vira plural em inglês (mesas -> tables); adjetivo não varia
+  const materiais = new Set((glossario.materiais || []).map(semAcento));
+  // -> { t: tradução, tipo: 'adj' | 'subst' | 'de' | 'outro', pt } ou null
   const achar = w => {
-    for (const t of [w, w.replace(/s$/, ''), w.replace(/a$/, 'o'), w.replace(/as$/, 'o'), w.replace(/es$/, ''), w.replace(/eis$/, 'el'), w.replace(/is$/, 'l')]) if (adj.has(t)) return adj.get(t);
+    for (const t of [w, w.replace(/s$/, ''), w.replace(/a$/, 'o'), w.replace(/as$/, 'o'), w.replace(/es$/, ''), w.replace(/eis$/, 'el'), w.replace(/is$/, 'l')]) if (adj.has(t)) return { t: adj.get(t), tipo: 'adj' };
+    if (w === 'de') return { t: '', tipo: 'de' };
     const tentativas = [[w, false], [w.replace(/a$/, 'o'), false], [w.replace(/s$/, ''), true], [w.replace(/es$/, ''), true], [w.replace(/as$/, 'os'), false],
       [w.replace(/as$/, 'o'), true], [w.replace(/oes$/, 'ao'), true], [w.replace(/aes$/, 'ao'), true], [w.replace(/ais$/, 'al'), true], [w.replace(/eis$/, 'el'), true], [w.replace(/is$/, 'l'), true]];
-    for (const [t, plural] of tentativas) if (t !== w || !plural) { if (pal.has(t)) return plural && t !== w ? pluralIngles(pal.get(t)) : pal.get(t); }
+    for (const [t, plural] of tentativas) if (t !== w || !plural) {
+      if (!pal.has(t)) continue;
+      const v = pal.get(t);
+      return { t: plural && t !== w ? pluralIngles(v) : v, tipo: !v ? 'outro' : /^(with|and|in|on|of|at|holding|wearing|the|a|an|or|by|from|to|under|over|near)$/.test(v) ? 'outro' : 'subst', pt: t };
+    }
     return null;
+  };
+  /** Ordem do inglês: "chapéu preto" → "black hat"; "machado de batalha" → "battle axe"; "mago de túnica preta" → "wizard with black tunic". */
+  const ordenar = toks => {
+    const out = [];
+    for (let i = 0; i < toks.length; i++) {
+      let x = toks[i];
+      if (x.tipo === 'subst' && toks[i + 1]?.tipo === 'de' && toks[i + 2]?.tipo === 'subst') {
+        const n2 = toks[i + 2], comAdj = toks[i + 3]?.tipo === 'adj';
+        if (materiais.has(n2.pt) && !comAdj) { x = { t: `${n2.t} ${x.t}`, tipo: 'subst' }; i += 2; }
+        else { out.push(x, { t: 'with', tipo: 'outro' }); i += 1; continue; }
+      }
+      if (x.tipo === 'subst') { // adjetivos depois do substantivo vão para antes dele
+        if (toks[i + 1]?.tipo === 'de' && toks[i + 2]?.tipo === 'adj') i++; // "mesas de madeira" (wooden) → "wooden tables"
+        const adjs = [];
+        while (toks[i + 1]?.tipo === 'adj') adjs.push(toks[++i].t);
+        if (adjs.length) x = { t: [...adjs.reverse(), x.t].filter(Boolean).join(' '), tipo: 'subst' };
+      }
+      out.push(x);
+    }
+    return out;
   };
   return texto.split(/([,.;:!?()\n]+)/).map(trecho => {
     if (/^[,.;:!?()\n]+$/.test(trecho)) return ', ';
@@ -33,19 +60,20 @@ export function traduzir(texto, glossario) {
     const feitas = [];
     for (const [k, v] of exp) {
       const re = new RegExp(`(?<=\\s)${k.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}(?=\\s)`, 'g');
-      t = t.replace(re, () => { feitas.push(v); return `\u0001${feitas.length - 1}\u0001`; });
+      t = t.replace(re, () => { feitas.push([v, k.startsWith('de ') ? 'adj' : 'subst']); return `\u0001${feitas.length - 1}\u0001`; });
     }
     const palavrasOrig = orig.trim().split(' ');
     const semOrig = palavrasOrig.map(semAcento);
-    return t.trim().split(' ').map(w => {
+    const toks = t.trim().split(' ').map(w => {
       const m = /^\u0001(\d+)\u0001$/.exec(w);
-      if (m) return feitas[+m[1]];
-      if (w.startsWith('@')) return palavrasOrig[semOrig.indexOf(w)] ?? w; // menção: o nome fica como está
+      if (m) return { t: feitas[+m[1]][0], tipo: feitas[+m[1]][1] }; // "de madeira" (wooden) age como adjetivo
+      if (w.startsWith('@')) return { t: palavrasOrig[semOrig.indexOf(w)] ?? w, tipo: 'outro' }; // menção: o nome fica como está
       const tr = achar(w);
       if (tr != null) return tr;
       const i = semOrig.indexOf(w);
-      return i >= 0 ? palavrasOrig[i] : w; // nome próprio ou palavra em inglês: mantém como foi escrito
-    }).filter(Boolean).join(' ');
+      return { t: i >= 0 ? palavrasOrig[i] : w, tipo: 'outro' }; // nome próprio ou palavra em inglês: mantém como foi escrito
+    });
+    return ordenar(toks).map(x => x.t).filter(Boolean).join(' ');
   }).join('').replace(/\s+,/g, ',').replace(/,\s*,+/g, ',').replace(/\s{2,}/g, ' ').trim().replace(/^,|,$/g, '').trim();
 }
 
@@ -78,6 +106,45 @@ export function trocarMencoes(texto, personagens, fn) {
 }
 
 const preencher = (tpl, v) => tpl.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+
+/** Gênero pelo texto em português ('feminino' | 'masculino' | null se não der para saber ou se houver os dois). */
+export function generoDoTexto(texto, cal) {
+  const pal = new Set(semAcento(texto || '').split(/[^a-z-]+/).filter(Boolean));
+  const tem = g => (cal?.genero?.[g]?.palavras || []).some(p => pal.has(p));
+  const f = tem('feminino'), m = tem('masculino');
+  return f === m ? null : f ? 'feminino' : 'masculino';
+}
+
+/** Traços de raça/idade pela tradução em inglês: { positivo: [], negativo: [] } (chaves mais longas primeiro). */
+export function tracosDoTexto(ingles, racas) {
+  let resto = ` ${(ingles || '').toLowerCase()} `;
+  const pos = [], neg = [];
+  const chaves = Object.keys(racas || {}).filter(k => !k.startsWith('_')).sort((a, b) => b.length - a.length);
+  for (const k of chaves) {
+    const re = new RegExp(`(?<![\\w-])${k.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}(?![\\w-])`);
+    if (!re.test(resto)) continue;
+    resto = resto.replace(re, ' ');
+    if (racas[k].positivo) pos.push(racas[k].positivo);
+    if (racas[k].negativo) neg.push(racas[k].negativo);
+  }
+  return { positivo: pos, negativo: neg };
+}
+
+/** Tira do negativo os termos que o próprio pedido cita (ex.: pediu "horns" → não evita "horns"). */
+function semConflito(negativos, pedido) {
+  const p = ` ${pedido.toLowerCase().replace(/[^a-z]+/g, ' ')} `;
+  return negativos.join(', ').split(/\s*,\s*/).filter(t => t && !t.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2).some(w => p.includes(` ${w} `) || p.includes(` ${w}s `)));
+}
+
+/** Modo Personagem (SDXL): o pedido primeiro e com peso, depois gênero, traços e o enquadramento. */
+function textoDePersonagem(texto, assunto, enq, estilo, cal) {
+  const pc = cal.personagens || {};
+  const gen = generoDoTexto(texto, pc), g = gen ? pc.genero[gen] : null;
+  const tr = tracosDoTexto(assunto, pc.racas);
+  const positivo = [`(${assunto}:${pc.peso || 1.3})`, g?.positivo, ...tr.positivo, enq.prefixo, enq.sufixo, estilo.sdxl].filter(Boolean).join(', ');
+  const negativo = [...new Set(semConflito([g?.negativo, ...tr.negativo, enq.negativo].filter(Boolean), assunto))].join(', ');
+  return { positivo, negativo };
+}
 
 /**
  * Monta o pedido para o servidor.
@@ -123,13 +190,19 @@ export function montarPedido(escolha, cal) {
     negativo = enq.negativo;
   } else {
     const assunto = traduzir(texto, cal.glossario) || 'an interesting place';
-    positivo = [enq.prefixo + ' ' + assunto, enq.sufixo, estilo.sdxl].filter(Boolean).join(', ');
-    negativo = enq.negativo;
+    if (enq.ordem === 'sujeito' && texto) ({ positivo, negativo } = textoDePersonagem(texto, assunto, enq, estilo, cal));
+    else {
+      positivo = [enq.prefixo + ' ' + assunto, enq.sufixo, estilo.sdxl].filter(Boolean).join(', ');
+      negativo = enq.negativo;
+    }
   }
   if (escolha.positivoFinal?.trim()) positivo = escolha.positivoFinal.trim(); // o mestre editou o texto final
   if (escolha.negativoExtra?.trim()) negativo = [negativo, escolha.negativoExtra.trim()].filter(Boolean).join(', ');
 
   const semente = escolha.semente === '' || escolha.semente == null ? null : Number(escolha.semente);
+  // segunda passada de refinamento (só SDXL): padrão do modo, o mestre pode ligar/desligar
+  const refinar = modelo === 'sdxl' && (escolha.refinar ?? modo.refinar) && amostra.refinar
+    ? { escala: amostra.refinar.escala, denoise: amostra.refinar.denoise, passos: amostra.refinar.passos } : null;
   const imagensRef = [...refs, ...(usaQwen && escolha.cenarioRef ? [escolha.cenarioRef] : [])];
   return {
     pedido: {
@@ -137,6 +210,7 @@ export function montarPedido(escolha, cal) {
       passos: amostra.passos, cfg: amostra.cfg, sampler: amostra.sampler, scheduler: amostra.scheduler, shift: amostra.shift,
       quantidade: Math.max(1, Math.min(4, Number(escolha.quantidade) || 1)),
       refs: imagensRef.map(r => r.url),
+      refinar,
     },
     item: {
       tipo: modo.tipo,

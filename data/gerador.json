@@ -13,7 +13,13 @@
       "cfg": 2,
       "sampler": "dpmpp_sde",
       "scheduler": "karras",
-      "_nota": "DreamShaper XL Lightning: 4–8 passos, CFG 2, DPM++ SDE Karras (recomendação do autor do modelo)"
+      "_nota": "DreamShaper XL Lightning: 4–8 passos, CFG 2, DPM++ SDE Karras (recomendação do autor do modelo)",
+      "refinar": {
+        "escala": 1.5,
+        "denoise": 0.45,
+        "passos": 6,
+        "_nota": "Segunda passada (\"hires fix\"): amplia 1,5× e redesenha com 45% de ruído — rosto, olhos e tecido ficam bem mais nítidos (+10–15 s por imagem na RTX 3060). Testado em 2026-12-09."
+      }
     },
     "qwen": {
       "passos": 4,
@@ -98,7 +104,8 @@
           "sufixo": "flat even lighting, clear walkable floor, detailed ground textures, no perspective, no people",
           "negativo": "perspective, horizon, sky, isometric, people, characters, creatures, text, labels, numbers, grid lines, compass, watermark, blurry, lowres"
         }
-      ]
+      ],
+      "refinar": false
     },
     {
       "id": "personagem",
@@ -111,19 +118,22 @@
         {
           "id": "corpo",
           "nome": "Corpo inteiro",
-          "prefixo": "full body character concept art of",
-          "sufixo": "single character, standing, whole body visible from head to feet, centered, detailed face, detailed clothing and equipment, plain light grey background",
-          "negativo": "multiple people, crowd, cropped, out of frame, cut off feet, text, watermark, signature, deformed hands, extra fingers, extra limbs, blurry, lowres, busy background"
+          "prefixo": "full body character concept art",
+          "sufixo": "single character standing, whole body visible from head to feet, centered, detailed face, detailed clothing and equipment, (plain light grey studio background:1.2)",
+          "negativo": "multiple people, crowd, cropped, out of frame, cut off feet, scenery, landscape, outdoors, text, watermark, signature, deformed hands, extra fingers, extra limbs, blurry, lowres",
+          "ordem": "sujeito"
         },
         {
           "id": "busto",
           "nome": "Busto (bom para token)",
           "proporcao": "quadrado",
-          "prefixo": "head and shoulders portrait of",
-          "sufixo": "single character, facing the viewer, centered, detailed face, expressive eyes, plain dark background",
-          "negativo": "multiple people, cropped head, text, watermark, signature, deformed, blurry, lowres, busy background, hands"
+          "prefixo": "head and shoulders portrait",
+          "sufixo": "single character, facing the viewer, centered, detailed face, expressive eyes, (plain dark studio background:1.2)",
+          "negativo": "multiple people, cropped head, scenery, landscape, forest, outdoors, text, watermark, signature, deformed, blurry, lowres, hands",
+          "ordem": "sujeito"
         }
-      ]
+      ],
+      "refinar": true
     },
     {
       "id": "cena",
@@ -147,7 +157,8 @@
         "cenario": "Picture {n} shows the location; use it as the setting of the scene.",
         "manter": "Keep each character's face, hairstyle, body shape, clothing, colors and equipment exactly as in their picture. Each character appears only once. Lighting and perspective must match the setting.",
         "cena": "Scene: {texto}"
-      }
+      },
+      "refinar": false
     }
   ],
   "estilos": [
@@ -688,7 +699,22 @@
       "colunas": "pillars",
       "bandeira": "banner",
       "bandeiras": "banners",
-      "cortina": "curtain"
+      "cortina": "curtain",
+      "grimório": "grimoire",
+      "feiticeira": "sorceress",
+      "ladino": "rogue",
+      "necromante": "necromancer",
+      "tiefling": "tiefling",
+      "orque": "orc",
+      "rabo": "tail",
+      "clériga": "cleric",
+      "paladina": "paladin",
+      "bárbara": "barbarian",
+      "druidesa": "druid",
+      "vampira": "vampire",
+      "chapéu": "hat",
+      "símbolo": "symbol",
+      "emblema": "emblem"
     },
     "adjetivos": {
       "escuro": "dark",
@@ -774,7 +800,243 @@
       "coberto": "covered",
       "vivo": "vivid",
       "morto": "dead",
-      "ferido": "wounded"
+      "ferido": "wounded",
+      "ruivo": "red-haired",
+      "loiro": "blond",
+      "moreno": "dark-haired",
+      "grisalho": "grey-haired",
+      "velha": "old"
+    },
+    "materiais": [
+      "couro",
+      "madeira",
+      "pedra",
+      "ferro",
+      "aço",
+      "ouro",
+      "prata",
+      "bronze",
+      "cobre",
+      "osso",
+      "cristal",
+      "vidro",
+      "gelo",
+      "fogo",
+      "batalha",
+      "guerra",
+      "caça",
+      "seda",
+      "lã",
+      "escama",
+      "mithril",
+      "carvalho",
+      "marfim",
+      "obsidiana",
+      "granito",
+      "mármore",
+      "palha",
+      "barro",
+      "tijolo",
+      "pano",
+      "linho",
+      "veludo",
+      "metal",
+      "sangue",
+      "sombra",
+      "luz",
+      "pele",
+      "penas",
+      "pena",
+      "corrente",
+      "malha",
+      "placas",
+      "placa",
+      "arame"
+    ],
+    "_materiais": "Depois de \"de\", estes viram prefixo em inglês (machado de batalha → battle axe; capa de couro → leather cape). Outros substantivos viram \"with\" (mago de túnica → wizard with tunic)."
+  },
+  "personagens": {
+    "_sobre": "Modo Personagem (SDXL): o que foi pedido vai primeiro e com peso; o gênero (pelas palavras em português) e os traços de raça (pela tradução em inglês) entram em seguida. Negativos que o próprio pedido cita (ex.: \"chifres\") são descartados.",
+    "peso": 1.3,
+    "genero": {
+      "feminino": {
+        "palavras": [
+          "mulher",
+          "menina",
+          "garota",
+          "moca",
+          "senhora",
+          "dama",
+          "rainha",
+          "princesa",
+          "imperatriz",
+          "duquesa",
+          "condessa",
+          "baronesa",
+          "deusa",
+          "ninfa",
+          "sereia",
+          "bruxa",
+          "feiticeira",
+          "maga",
+          "elfa",
+          "meio-elfa",
+          "meia-elfa",
+          "ana",
+          "guerreira",
+          "ladina",
+          "ladra",
+          "paladina",
+          "cleriga",
+          "sacerdotisa",
+          "cacadora",
+          "arqueira",
+          "velha",
+          "barbara",
+          "druidesa",
+          "cavaleira",
+          "monja",
+          "barda",
+          "assassina",
+          "curandeira",
+          "mercenaria",
+          "camponesa",
+          "taverneira",
+          "viuva",
+          "mae",
+          "filha",
+          "irma",
+          "noiva",
+          "amazona",
+          "valquiria",
+          "lutadora",
+          "exploradora",
+          "vampira",
+          "necromante-mulher",
+          "orc-femea",
+          "femea"
+        ],
+        "positivo": "(female, woman:1.2)",
+        "negativo": "man, male, beard, mustache"
+      },
+      "masculino": {
+        "palavras": [
+          "homem",
+          "menino",
+          "garoto",
+          "rapaz",
+          "senhor",
+          "rei",
+          "principe",
+          "imperador",
+          "duque",
+          "conde",
+          "barao",
+          "deus",
+          "bruxo",
+          "feiticeiro",
+          "mago",
+          "elfo",
+          "meio-elfo",
+          "anao",
+          "guerreiro",
+          "ladino",
+          "ladrao",
+          "paladino",
+          "clerigo",
+          "sacerdote",
+          "cacador",
+          "arqueiro",
+          "velho",
+          "barbaro",
+          "cavaleiro",
+          "monge",
+          "bardo",
+          "assassino",
+          "curandeiro",
+          "mercenario",
+          "campones",
+          "taverneiro",
+          "viuvo",
+          "pai",
+          "filho",
+          "irmao",
+          "noivo",
+          "lutador",
+          "explorador",
+          "vampiro",
+          "macho"
+        ],
+        "positivo": "(male, man:1.2)",
+        "negativo": "female, woman"
+      }
+    },
+    "racas": {
+      "_sobre": "Chave = palavra em inglês (depois da tradução). A mais longa vale primeiro (half-elf antes de elf).",
+      "half-elf": {
+        "positivo": "slightly pointed ears, human-like face",
+        "negativo": "horns"
+      },
+      "half-orc": {
+        "positivo": "greyish green skin, small lower tusks, strong build",
+        "negativo": ""
+      },
+      "elf": {
+        "positivo": "(pointed elf ears:1.2), slender build, graceful ageless face",
+        "negativo": "horns, round ears"
+      },
+      "elves": {
+        "positivo": "(pointed elf ears:1.2), slender build, graceful ageless faces",
+        "negativo": "horns"
+      },
+      "dwarf": {
+        "positivo": "dwarf, (short stocky dwarven build:1.2), broad shoulders, sturdy",
+        "negativo": "pointed ears, elf ears, horns, tall, slender"
+      },
+      "orc": {
+        "positivo": "green skin, (large lower tusks:1.1), muscular build",
+        "negativo": ""
+      },
+      "halfling": {
+        "positivo": "small halfling, child-sized adult, curly hair, bare hairy feet",
+        "negativo": "pointed ears, horns"
+      },
+      "gnome": {
+        "positivo": "tiny gnome, large nose, big bright eyes",
+        "negativo": "horns"
+      },
+      "goblin": {
+        "positivo": "small green goblin, large pointed ears, sharp teeth",
+        "negativo": ""
+      },
+      "tiefling": {
+        "positivo": "(demonic horns:1.2), red skin, thin tail, solid colored eyes",
+        "negativo": ""
+      },
+      "human": {
+        "positivo": "human, round human ears",
+        "negativo": "pointed ears, elf ears, horns"
+      },
+      "skeleton": {
+        "positivo": "undead skeleton, bare bones",
+        "negativo": "skin, flesh"
+      },
+      "vampire": {
+        "positivo": "pale skin, red eyes, fangs",
+        "negativo": ""
+      },
+      "werewolf": {
+        "positivo": "wolf head, fur, claws, muscular",
+        "negativo": ""
+      },
+      "old": {
+        "positivo": "(elderly, wrinkled face:1.2), grey hair",
+        "negativo": "young, youthful"
+      },
+      "young": {
+        "positivo": "young adult",
+        "negativo": "old, wrinkles"
+      }
     }
   }
 }
