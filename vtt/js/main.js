@@ -29,6 +29,7 @@ async function boot() {
       <p>${esc(e.message)}</p><p>Abra o TTS por um servidor local (veja o README): <code>python3 -m http.server 8000</code> na raiz do repositório e acesse <code>http://localhost:8000/vtt/</code>.</p></div>`;
     return;
   }
+  const ficha = new URLSearchParams(location.search).get('ficha'); // vindo da tela de início (Personagens): abre a ficha
   const info = await probe(); // servida pelo servidor.py? então a mesa é compartilhada
   if (info) await bootOnline(info);
   else if (!load()) seedDemo();
@@ -59,6 +60,7 @@ async function boot() {
   initHistory();
   update(undefined, { historico: false }); // primeira renderização
   focusView();
+  if (ficha && state.atores.some(a => a.id === ficha)) openSheet(ficha);
   // para depurar no console do navegador (e para os testes de interface)
   window.omni = { state, local, scene, update, CONFIG, net, board: { worldToScreen, getView, getSelection, selectTokens }, setTool };
 }

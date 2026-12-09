@@ -101,7 +101,18 @@ def main():
         titulo('app: tela de início e mesa no celular')
         nav = Navegador(f'http://127.0.0.1:{porta}/vtt/inicio.html', 400, 860, celular=True)
         try:
-            mesas = nav.esperar("document.querySelector('.ini-mesas') && document.querySelectorAll('.ini-mesa, .ini-testes').length", 20)
+            inicio = nav.esperar("!!document.querySelector('.ap-heroi h1') && document.querySelectorAll('#abas a').length === 5", 20)
+            telas = {}
+            for aba, sel in (('personagens', '.ap-cab h1'), ('agenda', '.ap-agendar'), ('livro', '.livro-texto h1'), ('aparelhos', '.invite input'),
+                             ('livro/02-combate', ".livro-texto[data-cap='02-combate'] h2")):
+                nav.js(f"location.hash = '#{aba}'; true")
+                telas[aba] = bool(nav.esperar(f'!!document.querySelector("{sel}")', 10))
+            nav.js("const f = document.querySelector('[data-busca-livro]'); f.q.value = 'absorcao fixa'; f.requestSubmit(); true")
+            telas['busca no livro'] = bool(nav.esperar("document.querySelectorAll('.livro-res li mark').length", 10))
+            nav.js("location.hash = '#campanhas'; true")
+            mesas = inicio and nav.esperar("!!document.querySelector('#f-nova input')", 10) and all(telas.values())
+            if not mesas:
+                print('  telas:', telas)
             nome = 'app-' + str(porta)
             nav.js("localStorage.setItem('omni-nome', 'Teste'); true")
             nav.js(f"document.querySelector('#f-nova input').value = '{nome}'; document.querySelector('#f-nova button').click(); true")
@@ -112,7 +123,7 @@ def main():
             erros = nav.js("[...document.querySelectorAll('.err-box')].map(e => e.textContent).join(' | ')") or ''
             erros = ' | '.join(filter(None, [erros, *nav.erros]))
             ok_secoes = secoes == [[True, False, False], [True, True, False], [True, False, True]]
-            print(f"lista de mesas: {'ok' if mesas else 'não apareceu'} · criar e entrar: {'ok' if entrou else 'falhou'} · "
+            print(f"início, abas e livro: {'ok' if mesas else 'falhou'} · criar e entrar: {'ok' if entrou else 'falhou'} · "
                   f"Mapa/Fichas/Registro no celular: {'ok' if ok_secoes else secoes} · erros: {erros or 'nenhum'}")
             falhas += not (mesas and entrou and ok_secoes) or bool(erros)
         finally:

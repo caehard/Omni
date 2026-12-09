@@ -325,6 +325,61 @@ class Protocolo(unittest.TestCase):
         self.assertNotIn('campanha-do-sul', nomes)
         self.assertEqual(self.req('GET', '/app/omni.apk')[0], 200 if os.path.isfile(servidor.APK) else 404)
 
+    def test_tela_de_inicio(self):
+        """GET /api/inicio: o mestre vê tudo (e a chave neste PC); o jogador, só as mesas e fichas dele. Agenda pela chave."""
+        fora = {'X-Forwarded-For': '203.0.113.9', 'Content-Type': 'application/json'}
+        chave = json.loads(self.req('GET', '/api/mesas')[1])['chave']
+        ms = servidor.mesa('saga')
+        with ms.lock:
+            ms.estado = {
+                'jogadores': {'lia-dona': {'nome': 'Ana'}},
+                'cenas': [{'id': 'c1', 'nome': 'Ponte', 'fundo': '/api/mesa/saga/arquivos/aaaaaaaaaaaaaaaaaaaaaaaa.png'}], 'cenaAtiva': 'c1',
+                'biblioteca': [{'id': 'b1', 'tipo': 'imagem', 'url': '/api/mesa/saga/arquivos/aaaaaaaaaaaaaaaaaaaaaaaa.png', 'mini': '/api/mesa/saga/arquivos/bbbbbbbbbbbbbbbbbbbbbbbb.webp'}],
+                'atores': [
+                    {'id': 'p1', 'tipo': 'personagem', 'nome': 'Lia', 'donos': ['lia-dona'], 'imagem': 'javascript:alert(1)',
+                     'system': {'dominios': {'resiliencia': 2}, 'atributos': {'vitalidade': 1}, 'recursos': {'vida': 3}}},
+                    {'id': 'p2', 'tipo': 'personagem', 'nome': 'Brom', 'donos': []},
+                    {'id': 'n1', 'tipo': 'npc', 'nome': 'Goblin'}]}
+        ms.salvar()
+        servidor.mesa('outra').salvar()
+        # mestre neste PC
+        d = json.loads(self.req('GET', '/api/inicio')[1])
+        self.assertTrue(d['mestre'])
+        self.assertEqual(d['servidor']['chave'], chave)
+        saga = next(m for m in d['mesas'] if m['nome'] == 'saga')
+        self.assertEqual((saga['capa'], saga['jogadores']), ('/api/mesa/saga/arquivos/bbbbbbbbbbbbbbbbbbbbbbbb.webp', 1))
+        self.assertIn('outra', [m['nome'] for m in d['mesas']])
+        lia = next(p for p in d['personagens'] if p['id'] == 'p1')
+        self.assertEqual((lia['vida'], lia['vidaMax'], lia['jogadores'], lia['retrato']), (3, 5, ['Ana'], ''))  # URL perigosa some
+        self.assertEqual({p['id'] for p in d['personagens'] if p['mesa'] == 'saga'}, {'p1', 'p2'})
+        # jogador de fora: só a mesa em que entrou e a ficha dele, sem dados do servidor
+        d = json.loads(self.req('GET', '/api/inicio?jogador=lia-dona', headers=fora)[1])
+        self.assertFalse(d['mestre'])
+        self.assertNotIn('servidor', d)
+        self.assertEqual([m['nome'] for m in d['mesas']], ['saga'])
+        self.assertEqual([p['id'] for p in d['personagens']], ['p1'])
+        self.assertTrue(d['personagens'][0]['meu'])
+        d = json.loads(self.req('GET', '/api/inicio?jogador=estranho', headers=fora)[1])
+        self.assertEqual((d['mesas'], d['personagens']), ([], []))
+        self.assertTrue(json.loads(self.req('GET', '/api/inicio?chave=' + chave, headers=fora)[1])['mestre'])
+        # agenda: só com a chave; o jogador vê as sessões das mesas dele
+        quando = int(time.time() * 1000) + 86400000
+        sess = {'quando': quando, 'duracao': 240, 'titulo': 'Sessão 1', 'nota': 'tragam dados'}
+        self.assertEqual(self.req('POST', '/api/mesas', {'chave': 'x', 'acao': 'agendar', 'nome': 'saga', 'sessao': sess}, headers=fora)[0], 403)
+        self.assertEqual(self.req('POST', '/api/mesas', {'chave': chave, 'acao': 'agendar', 'nome': 'nao-existe', 'sessao': sess}, headers=fora)[0], 404)
+        self.assertEqual(self.req('POST', '/api/mesas', {'chave': chave, 'acao': 'agendar', 'nome': 'saga', 'sessao': {'quando': 'amanhã'}}, headers=fora)[0], 400)
+        st, txt = self.req('POST', '/api/mesas', {'chave': chave, 'acao': 'agendar', 'nome': 'saga', 'sessao': sess}, headers=fora)
+        self.assertEqual(st, 200)
+        sid = json.loads(txt)['sessao']['id']
+        self.req('POST', '/api/mesas', {'chave': chave, 'acao': 'agendar', 'nome': 'outra', 'sessao': sess}, headers=fora)
+        d = json.loads(self.req('GET', '/api/inicio?jogador=lia-dona', headers=fora)[1])
+        self.assertEqual([(s['mesa'], s['titulo'], s['duracao']) for s in d['agenda']], [('saga', 'Sessão 1', 240)])
+        self.assertEqual(len(json.loads(self.req('GET', '/api/inicio')[1])['agenda']), 2)
+        self.assertEqual(self.req('POST', '/api/mesas', {'chave': chave, 'acao': 'desagendar', 'id': sid}, headers=fora)[0], 200)
+        self.assertEqual(self.req('POST', '/api/mesas', {'chave': chave, 'acao': 'desagendar', 'id': sid}, headers=fora)[0], 404)
+        self.assertEqual(json.loads(self.req('GET', '/api/inicio?jogador=lia-dona', headers=fora)[1])['agenda'], [])
+        self.assertNotIn('agenda', [m['nome'] for m in json.loads(self.req('GET', '/api/inicio')[1])['mesas']])
+
     def test_rota_do_youtube(self):
         yt = servidor._youtube
         buscar, config = yt.buscar, yt.CONFIG_LOCAL

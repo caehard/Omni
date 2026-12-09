@@ -17,6 +17,7 @@ import { traduzir, mencoes, trocarMencoes, montarPedido, generoDoTexto, tracosDo
 import { desenharToken } from '../js/ui/token-maker.js';
 import { danoQueda, mitigacaoQueda, resultadoCabeca, margemDesarme, atalhosPadrao, atalhosDoPersonagem, listarAcoes, acharAcao, contextoDaAcao } from '../js/system/acoes.js';
 import { autoPenalties, contextoDaAptidao } from '../js/system/actor.js';
+import { markdown, inline, ancora, textoPuro } from '../js/ui/markdown.js';
 
 const results = [];
 const eq = (name, got, exp) => results.push({ name, ok: JSON.stringify(got) === JSON.stringify(exp), got, exp });
@@ -497,6 +498,22 @@ eq('distância: token 4×4 até 2 blocos à direita', blockDistance({ x: 0, y: 0
   eq('Deitado: Vantagem(1) em furtividade', autoPenalties(g, 'fortitude', contextoDaAptidao('furtividade')).vantagem, 1);
   g.system.condicoes = { cego: 3 };
   eq('Cego 3: Desvantagem(2) em percepção', autoPenalties(g, 'mental', contextoDaAptidao('percepcao')).desvantagem, 2);
+}
+
+// --- livro de regras (markdown da tela de início) ---
+{
+  eq('âncora sem acento', ancora('2.3 Resistência Geral'), '2-3-resistencia-geral');
+  eq('inline: negrito, itálico e código', inline('**a** *b* `c*d*`'), '<b>a</b> <i>b</i> <code>c*d*</code>');
+  eq('inline: HTML do texto é escapado', inline('<img src=x onerror=alert(1)>'), '&lt;img src=x onerror=alert(1)&gt;');
+  eq('inline: link de capítulo vira rota interna', inline('[Combate](02-combate.md#absorcao)', h => '#livro/' + h.replace('.md#', '/')), '<a href="#livro/02-combate/absorcao">Combate</a>');
+  eq('inline: link recusado vira texto', inline('[x](javascript:void)', () => ''), 'x');
+  const r = markdown('# Título\n\nUm parágrafo\ncontinua.\n\n## Seção\n## Seção\n\n- um\n- dois\n\n| A | B |\n|---|--:|\n| 1 | 2 |\n\n> nota');
+  eq('markdown: títulos com âncora única', r.titulos.map(t => t.id), ['titulo', 'secao', 'secao-2']);
+  eq('markdown: parágrafo junta as linhas', r.html.includes('<p>Um parágrafo continua.</p>'), true);
+  eq('markdown: lista', r.html.includes('<ul><li>um</li><li>dois</li></ul>'), true);
+  eq('markdown: tabela com alinhamento', r.html.includes('<td style="text-align:right">2</td>'), true);
+  eq('markdown: citação', r.html.includes('<blockquote><p>nota</p></blockquote>'), true);
+  eq('texto puro para a busca', textoPuro('**Dano** [fixo](x.md) | `d6`'), 'Dano fixo d6');
 }
 
 // --- saída ---

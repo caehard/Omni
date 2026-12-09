@@ -22,7 +22,9 @@ Protocolo (usado por vtt/js/core/net.js):
     GET  /api/mesa/<nome>/youtube?q=|link=   -> vídeos do YouTube para a biblioteca (mestre e quem controla a música)
     POST /api/mesa/<nome>/youtube       <- {"chave_api"}  chave da YouTube Data API (opcional; só o mestre do servidor)
     GET  /api/mesas?chave=              -> lista das mesas e endereços do servidor   (só o mestre; app/início)
-    POST /api/mesas                     <- {"chave", "acao": "criar"|"arquivar", "nome"}
+    POST /api/mesas                     <- {"chave", "acao": "criar"|"arquivar"|"agendar"|"desagendar", "nome", "sessao"?, "id"?}
+    GET  /api/inicio?jogador=&chave=    -> tela de início: campanhas (com capa), personagens e agenda
+                                           (o mestre vê tudo; o jogador, as mesas em que já entrou e as fichas dele)
     GET  /app/omni.apk                  (app Android, se já foi montado com tools/montar_apk.py)
 
 Chave do servidor: mesas/servidor.local.json guarda uma chave de mestre que vale em TODAS as mesas
@@ -757,13 +759,12 @@ def resumo_estado(estado):
             'cena': str(cena.get('nome') or '')[:60], 'combate': bool((estado.get('combate') or {}).get('ativo'))}
 
 
-def listar_mesas():
-    """Mesas salvas e abertas, da mais recente para a mais antiga."""
+def _estados_das_mesas():
+    """(nome, estado, online, atualizada_ms) de cada mesa salva ou aberta (agenda e servidor.local ficam de fora: têm ponto ou não são mesas)."""
     nomes = set()
     if os.path.isdir(PASTA_MESAS):
-        nomes |= {f[:-5] for f in os.listdir(PASTA_MESAS) if f.endswith('.json') and '.' not in f[:-5]}
+        nomes |= {f[:-5] for f in os.listdir(PASTA_MESAS) if f.endswith('.json') and '.' not in f[:-5] and f != 'agenda.json'}
     nomes |= set(MESAS)
-    lista = []
     for n in nomes:
         arq = os.path.join(PASTA_MESAS, n + '.json')
         aberta = MESAS.get(n)
@@ -777,9 +778,142 @@ def listar_mesas():
                 estado = None
             online = 0
         quando = os.path.getmtime(arq) if os.path.exists(arq) else time.time()
-        lista.append({'nome': n, 'atualizada': int(quando * 1000), 'online': online, **resumo_estado(estado)})
+        yield n, estado if _eh_obj(estado) else {}, online, int(quando * 1000)
+
+
+def listar_mesas():
+    """Mesas salvas e abertas, da mais recente para a mais antiga."""
+    lista = [{'nome': n, 'atualizada': quando, 'online': online, **resumo_estado(estado)} for n, estado, online, quando in _estados_das_mesas()]
     lista.sort(key=lambda m: (-m['online'], -m['atualizada']))
     return lista
+
+
+# ---- tela de início: campanhas, personagens e agenda ----
+URL_SEGURA = re.compile(r'^(/api/mesa/[\w-]+/arquivos/[0-9a-f]{24}\.[a-z0-9]{2,4}|https://[^\s"<>]+)$')
+_url = lambda u: u if isinstance(u, str) and URL_SEGURA.match(u) else ''
+_NIVEIS = []
+
+
+def _nivel(ganhos):
+    if not _NIVEIS:
+        try:
+            with open(os.path.join(RAIZ, 'data', 'sistema.json'), encoding='utf-8') as f:
+                _NIVEIS.extend(json.load(f)['progressao']['minimoPorNivel'])
+        except (OSError, ValueError, KeyError):
+            _NIVEIS.append(0)
+    g = ganhos if isinstance(ganhos, (int, float)) else 0
+    return max([i + 1 for i, t in enumerate(_NIVEIS) if g >= t] or [1])
+
+
+def capa_da_mesa(estado, mestre):
+    """Imagem da campanha: o mapa da cena ativa ou a primeira imagem visível da biblioteca."""
+    cena = _achar_id(estado.get('cenas'), 'id', estado.get('cenaAtiva')) or {}
+    if _url(cena.get('fundo')):
+        bib = [i for i in estado.get('biblioteca') or [] if _eh_obj(i)]
+        mini = next((i.get('mini') for i in bib if i.get('url') == cena['fundo'] and _url(i.get('mini'))), '')
+        return mini or cena['fundo']
+    for i in estado.get('biblioteca') or []:
+        if _eh_obj(i) and i.get('tipo') in ('imagem', 'personagem') and (mestre or not i.get('oculto')) and _url(i.get('mini') or i.get('url')):
+            return _url(i.get('mini')) or i['url']
+    return ''
+
+
+def personagens_da_mesa(nome, estado, jogador, mestre):
+    nomes = estado.get('jogadores') if _eh_obj(estado.get('jogadores')) else {}
+    out = []
+    for a in estado.get('atores') or []:
+        if not _eh_obj(a) or a.get('tipo') != 'personagem':
+            continue
+        donos = [d for d in a.get('donos') or [] if isinstance(d, str)]
+        if not (mestre or jogador in donos):
+            continue
+        s = a.get('system') if _eh_obj(a.get('system')) else {}
+        dom, at, rec = (s.get(k) if _eh_obj(s.get(k)) else {} for k in ('dominios', 'atributos', 'recursos'))
+        num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else 0
+        vida_max = 1 + num(dom.get('resiliencia')) + 2 * num(at.get('vitalidade'))
+        vida = rec.get('vida') if isinstance(rec.get('vida'), (int, float)) else vida_max
+        out.append({'mesa': nome, 'id': str(a.get('id') or ''), 'nome': str(a.get('nome') or 'Personagem')[:60],
+                    'retrato': _url(a.get('imagem')) or _url(a.get('token')), 'cor': str(a.get('cor') or '')[:20],
+                    'nivel': _nivel(num((s.get('progressao') or {}).get('ganhos') if _eh_obj(s.get('progressao')) else 0)),
+                    'vida': vida, 'vidaMax': vida_max, 'morto': bool(rec.get('morto')), 'portasDaMorte': bool(rec.get('portasDaMorte')),
+                    'jogadores': [str((nomes.get(d) or {}).get('nome') or 'jogador')[:40] for d in donos if _eh_obj(nomes.get(d))],
+                    'meu': jogador in donos})
+    return out
+
+
+def _arq_agenda():
+    return os.path.join(PASTA_MESAS, 'agenda.json')
+
+
+_lock_agenda = threading.Lock()
+
+
+def ler_agenda():
+    try:
+        with open(_arq_agenda(), encoding='utf-8') as f:
+            d = json.load(f)
+        return [s for s in d if _eh_obj(s)] if isinstance(d, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def agendar(nome, sessao):
+    """Marca uma sessão: {quando (ms), duracao (min), titulo, nota}. Devolve a sessão gravada."""
+    if not _eh_obj(sessao):
+        raise ValueError('sessão inválida')
+    try:
+        quando = int(sessao.get('quando'))
+    except (TypeError, ValueError):
+        raise ValueError('data inválida') from None
+    if not (946684800000 <= quando <= 4102444800000):  # 2000–2100
+        raise ValueError('data inválida')
+    try:
+        duracao = max(15, min(24 * 60, int(sessao.get('duracao') or 180)))
+    except (TypeError, ValueError):
+        duracao = 180
+    s = {'id': secrets.token_hex(6), 'mesa': nome, 'quando': quando, 'duracao': duracao,
+         'titulo': str(sessao.get('titulo') or '').strip()[:80], 'nota': str(sessao.get('nota') or '').strip()[:400]}
+    with _lock_agenda:
+        lista = ler_agenda()
+        lista.append(s)
+        lista.sort(key=lambda x: x.get('quando') or 0)
+        _gravar_agenda(lista[-500:])
+    return s
+
+
+def desagendar(sid):
+    with _lock_agenda:
+        lista = ler_agenda()
+        nova = [s for s in lista if s.get('id') != sid]
+        if len(nova) == len(lista):
+            raise ValueError('sessão não encontrada')
+        _gravar_agenda(nova)
+
+
+def _gravar_agenda(lista):
+    os.makedirs(PASTA_MESAS, exist_ok=True)
+    tmp = _arq_agenda() + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(lista, f, ensure_ascii=False)
+    os.replace(tmp, _arq_agenda())
+
+
+def dados_do_inicio(jogador, mestre):
+    """O que a tela de início mostra. Mestre: tudo. Jogador: mesas em que já entrou (ou tem ficha), as fichas dele e a agenda delas."""
+    mesas, personagens = [], []
+    for n, estado, online, quando in _estados_das_mesas():
+        jogs = estado.get('jogadores') if _eh_obj(estado.get('jogadores')) else {}
+        pers = personagens_da_mesa(n, estado, jogador, mestre)
+        if not (mestre or (jogador and jogador in jogs) or any(p['meu'] for p in pers)):
+            continue
+        r = resumo_estado(estado)
+        mesas.append({'nome': n, 'atualizada': quando, 'online': online, **r, 'capa': capa_da_mesa(estado, mestre), 'jogadores': len(jogs)})
+        personagens += pers
+    mesas.sort(key=lambda m: (-m['online'], -m['atualizada']))
+    nomes = {m['nome'] for m in mesas}
+    corte = (time.time() - 30 * 86400) * 1000
+    agenda = [s for s in ler_agenda() if s.get('mesa') in nomes and (s.get('quando') or 0) >= corte]
+    return {'mestre': mestre, 'mesas': mesas, 'personagens': personagens, 'agenda': agenda}
 
 
 def arquivar_mesa(nome):
@@ -799,7 +933,17 @@ def arquivar_mesa(nome):
     os.replace(arq, os.path.join(destino, f'{nome}-{time.strftime("%Y%m%d-%H%M%S")}.json'))
 
 
+_TAILSCALE = {'em': 0, 'v': None}
+
+
 def tailscale():
+    """Endereço deste PC na rede Tailscale (guardado por 1 min: a tela de início pergunta a cada 15 s)."""
+    if time.time() - _TAILSCALE['em'] > 60:
+        _TAILSCALE['v'], _TAILSCALE['em'] = _tailscale(), time.time()
+    return _TAILSCALE['v']
+
+
+def _tailscale():
     """Endereço deste PC na rede Tailscale (para o app achar o servidor de qualquer lugar), ou None."""
     exe = shutil.which('tailscale') or next((c for c in (os.path.join(os.environ.get('ProgramFiles') or '', 'Tailscale', 'tailscale.exe'),
                                                          '/Applications/Tailscale.app/Contents/MacOS/Tailscale') if os.path.isfile(c)), None)
@@ -879,8 +1023,8 @@ class Handler(SimpleHTTPRequestHandler):
     def _mestre_servidor(self, chave):
         return bool(chave) and secrets.compare_digest(str(chave), chave_servidor()) or self._local()
 
-    def _info_servidor(self):
-        info = {'mesas': listar_mesas(), 'porta': self.porta, 'enderecos': enderecos_locais(), 'publico': TUNEL['url'],
+    def _info_servidor(self, com_mesas=True):
+        info = {**({'mesas': listar_mesas()} if com_mesas else {}), 'porta': self.porta, 'enderecos': enderecos_locais(), 'publico': TUNEL['url'],
                 'tailscale': tailscale(), 'apk': os.path.isfile(APK)}
         if self._local():
             info['chave'] = chave_servidor()  # só aparece para quem está no PC do servidor
@@ -920,6 +1064,19 @@ class Handler(SimpleHTTPRequestHandler):
             except ValueError as e:
                 return self._json(409, {'erro': str(e)})
             return self._json(200, {'nome': nome})
+        if acao == 'agendar':
+            if not (os.path.exists(os.path.join(PASTA_MESAS, nome + '.json')) or nome in MESAS):
+                return self._json(404, {'erro': 'mesa não encontrada'})
+            try:
+                return self._json(200, {'sessao': agendar(nome, dados.get('sessao'))})
+            except ValueError as e:
+                return self._json(400, {'erro': str(e)})
+        if acao == 'desagendar':
+            try:
+                desagendar(str(dados.get('id') or ''))
+            except ValueError as e:
+                return self._json(404, {'erro': str(e)})
+            return self._json(200, {'ok': True})
         return self._json(400, {'erro': 'ação desconhecida'})
 
     def _json(self, codigo, obj):
@@ -954,6 +1111,14 @@ class Handler(SimpleHTTPRequestHandler):
         m = ROTA_YOUTUBE.match(url.path)
         if m:
             return self._youtube(nome_mesa(unquote(m.group(1))), parse_qs(url.query))
+        if url.path == '/api/inicio':
+            qs = parse_qs(url.query)
+            arg = lambda k: (qs.get(k) or [''])[0]
+            mestre = self._mestre_servidor(arg('chave'))
+            dados = dados_do_inicio(arg('jogador')[:64], mestre)
+            if mestre:
+                dados['servidor'] = self._info_servidor(com_mesas=False)
+            return self._json(200, dados)
         if url.path == '/api/mesas':
             chave = (parse_qs(url.query).get('chave') or [''])[0]
             if not self._mestre_servidor(chave):
