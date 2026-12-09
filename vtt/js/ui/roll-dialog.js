@@ -9,7 +9,7 @@ import { post } from './chat.js';
 
 /**
  * @param {string} actorId
- * @param {object} preset { attr, aptIndex, nd, ns, titulo, aptExigida, manuseio, dano, bloqueio, tempoExtra, vantagem, desvantagem }
+ * @param {object} preset { attr ('' = o jogador escolhe; D38), aptIndex, nd, ns, titulo, aptExigida, manuseio, dano, bloqueio, tempoExtra, vantagem, desvantagem }
  */
 export function openRollDialog(actorId, preset = {}) {
   const actor = getActor(actorId);
@@ -20,10 +20,12 @@ export function openRollDialog(actorId, preset = {}) {
   const w = makeWindow('roll-' + actorId, `Rolagem — ${actor.nome}`, { width: 380, className: 'roll-window' });
   w.body.innerHTML = '';
 
-  const attrOpts = ATTRS.map(k => {
+  // attr '' = escolher (testes de aptidão: nenhuma aptidão é vinculada a um atributo, D38)
+  const escolher = preset.attr === '';
+  const attrOpts = (escolher ? '<option value="" selected disabled>— escolha o atributo —</option>' : '') + ATTRS.map(k => {
     const a = CONFIG.sistema.atributos[k];
     const dn = CONFIG.sistema.dominios.find(x => x.id === a.dominio).nome;
-    return `<option value="${k}" ${k === (preset.attr || 'forca') ? 'selected' : ''}>${a.nome} (${dn})</option>`;
+    return `<option value="${k}" ${!escolher && k === (preset.attr || 'forca') ? 'selected' : ''}>${a.nome} (${dn})</option>`;
   }).join('');
   const aptOpts = ['<option value="">— nenhuma —</option>', ...s.aptidoes.map((ap, i) =>
     `<option value="${i}" ${String(preset.aptIndex) === String(i) ? 'selected' : ''}>${esc(aptidaoLabel(ap))} · ${ap.nivel}</option>`)].join('');
@@ -78,7 +80,15 @@ export function openRollDialog(actorId, preset = {}) {
       ns: tipo === 'teste' ? Number(f.ns.value) || 0 : null,
     };
   };
+  const semAtributo = () => !f.attr.value;
   const preview = () => {
+    const enviar = f.querySelector('[type=submit]'), atalho = f.querySelector('[data-atalho]');
+    enviar.disabled = semAtributo();
+    if (atalho) atalho.disabled = semAtributo();
+    if (semAtributo()) {
+      f.querySelector('.preview').innerHTML = 'Escolha o <b>atributo</b> deste teste.';
+      return;
+    }
     const c = calc();
     f.querySelector('.ns-field').style.visibility = c.tipo === 'teste' ? 'visible' : 'hidden';
     const parts = [`<b>${c.base.count}d${c.base.faces}</b>`, `ND ${c.nd}`];
@@ -93,9 +103,12 @@ export function openRollDialog(actorId, preset = {}) {
     f.querySelector('.preview').innerHTML = parts.join(' · ') + extra;
   };
   f.addEventListener('input', preview);
+  f.addEventListener('change', preview);
   preview();
+  if (escolher) f.attr.focus();
 
   w.body.querySelector('[data-atalho]')?.addEventListener('click', () => {
+    if (semAtributo()) return;
     const c = calc();
     const nome = (f.titulo.value.trim() || `${CONFIG.sistema.atributos[c.base.attr].nome}${c.ap ? ' + ' + aptidaoLabel(c.ap) : ''}`).slice(0, 60);
     const salvo = { id: 'custom:' + Math.random().toString(36).slice(2, 9), nome, preset: {
@@ -112,6 +125,7 @@ export function openRollDialog(actorId, preset = {}) {
 
   f.addEventListener('submit', e => {
     e.preventDefault();
+    if (semAtributo()) return f.attr.focus();
     const c = calc();
     const roll = rollPool({ count: c.base.count, faces: c.base.faces, nd: c.nd, ns: c.ns, maestria: c.maestria,
       vantagem: c.vantagem, desvantagem: c.desvantagem, extra: c.extra, criticoExplosivo: !!state.regras.criticoExplosivo });

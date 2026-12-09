@@ -18,12 +18,6 @@ export function aptIndexPorId(actor, id) {
   return i >= 0 ? i : '';
 }
 
-/** Atributo sugerido para um teste da aptidão (o livro não prende aptidão a atributo: é só o padrão do botão; P2). */
-export function atributoSugerido(aptId) {
-  if (CONFIG.aptidoes?.magicas?.some(m => m.id === aptId)) return 'potencia'; // aptidões mágicas: Potência (Controle)
-  return CONFIG.aptidaoById?.[aptId]?.atributoSugerido || 'raciocinio';
-}
-
 /** Dano por queda (2.3): até 2 m nada; depois 1 por metro, até 200 m (velocidade terminal). */
 export function danoQueda(metros) {
   return Math.max(0, Math.min(200, Math.floor(num(metros))) - 2);
@@ -109,7 +103,7 @@ export function listarAcoes(actor) {
 
   grupos.push({ id: 'aptidoes', nome: 'Testes de aptidão', acoes: s.aptidoes.map((ap, i) => ({
     id: `apt:${i}`, nome: aptidaoLabel(ap), icone: '◆', ref: '2.2 Aptidões',
-    resumo: `${nomeAttr(atributoSugerido(ap.id))} + nível ${num(ap.nivel)}`,
+    resumo: `atributo à escolha + nível ${num(ap.nivel)}`, // D38: nenhuma aptidão é vinculada a um atributo
   })) });
 
   grupos.push({ id: 'atributos', nome: 'Testes de atributo', acoes: Object.keys(CONFIG.sistema.atributos).map(k => ({

@@ -5,7 +5,7 @@ Sistema de RPG **autoral** (em testes) + **mesa virtual própria ("TTS")** para 
 ## Regras de trabalho (pedidas pelo autor)
 
 1. **Toda mudança deve ser commitada e enviada** para `https://github.com/caehard/Omni` (branch `main`). Mensagens de commit em português.
-2. **Em caso de dúvida sobre regras, pergunte ao autor antes de assumir.** O livro tem contradições conhecidas. Registre decisões e pendências em [`docs/pendencias.md`](docs/pendencias.md) (decisões D1–D37 até agora; pendências abertas P2 e P3).
+2. **Em caso de dúvida sobre regras, pergunte ao autor antes de assumir.** O livro tem contradições conhecidas. Registre decisões e pendências em [`docs/pendencias.md`](docs/pendencias.md) (decisões D1–D39 até agora; pendência aberta P4).
 3. Ao propor opções de regra, ofereça alternativas concretas (o autor escolhe).
 
 ## Estrutura
@@ -43,7 +43,7 @@ Sistema de RPG **autoral** (em testes) + **mesa virtual própria ("TTS")** para 
 | `vtt/js/ui/library.js` · `token-maker.js` · `generator.js` · `music.js` | Abas **Biblioteca** (todos; `state.biblioteca[]`, seções Imagens/Personagens/Músicas/Outros, janela do item com mostrar a todos = evento `mostrar`, mapa, retrato, token, gerador) · **Criação de token** (`desenharToken`, PNG transparente; `ator.token` é desenhado inteiro no mapa) · **Gerador de imagens** (só mestre) · música para todos (`state.musica`, volume por jogador) |
 | `tools/instalar-gerador.ps1` | Baixa ComfyUI portátil + ComfyUI-GGUF + modelos (~37 GB em `~/Omni-Gerador`) e grava `gerador.local.json` |
 | `tools/testar_gerador.py` | Testes do gerador e da biblioteca com um **ComfyUI de mentira** (fluxos, fila → biblioteca oculta, referências enviadas, erros legíveis, arquivos/Range/tipos recusados, permissões) — 15 passando |
-| `vtt/tests/` | `index.html`: regras, sincronização, cenas, desfazer, permissões, filtro de HTML, geometria de áreas/névoa, texto do gerador, desenho do token, ações da ficha (196 passando) · `multiplayer.html`: dois mestres + um jogador (`?como=jogador&jid=`) em iframes, com cliques e arrastos sintéticos (36 passando, precisa do servidor; usa `window.omni`) · casos JS/Python em `sync-casos.json` e `diff-casos.json` |
+| `vtt/tests/` | `index.html`: regras, sincronização, cenas, desfazer, permissões, filtro de HTML, geometria de áreas/névoa, texto do gerador, desenho do token, ações da ficha (195 passando) · `multiplayer.html`: dois mestres + um jogador (`?como=jogador&jid=`) em iframes, com cliques e arrastos sintéticos (36 passando, precisa do servidor; usa `window.omni`) · casos JS/Python em `sync-casos.json` e `diff-casos.json` |
 | `tools/testar_servidor.py` | Testes do servidor (operações, diff, vista do jogador, névoa, desenhos, permissões, papéis via túnel/chave, protocolo, arquivos bloqueados, estabilizar alheio, controle de mesas pela chave do servidor) — 21 passando |
 | `tools/rodar_testes.py` · `tools/navegador.py` | Roda todos os testes (Python + navegador + multiplayer + tela de início/celular + modo local) com o Edge sem tela · cliente CDP mínimo (stdlib) para testes e capturas de tela (`Navegador(url, largura, altura, celular=False)`) |
 | `tools/extrair_habilidades.py` | Livro (cap. 08) → `data/habilidades.json`. Rode após editar habilidades |
@@ -79,7 +79,7 @@ python tools/montar_apk.py     # app Android → dist/omni.apk
 - **Multiplayer por link** (2026-11-24): `servidor.py` + SSE/POST, várias mesas (`?mesa=`), nome do jogador, presença, convite, reconexão. Alvo é por jogador.
 - **Jogar online + papéis** (2026-11-24): `jogar-online.bat` abre túnel cloudflared e mostra o link; mestre × jogador com permissões conferidas no servidor (donos das fichas via 🔑, fichas/tokens ocultos, `permissao` ver/nenhum, estimativa de vida, sussurros `/s`, `/m`, rolagem secreta `/gr`), link de co-mestre, “ver como jogador”, HTML do chat filtrado. Identidade do jogador = `omni-jogador-id` no localStorage.
 - **Pesquisa de diferenciais** (pedido do autor): o que mais se elogia em VTTs — entrar por link sem conta (Owlbear), desenho tipo quadro branco e névoa de guerra (lista “mínimo” dos fóruns), dados animados (Dice So Nice, módulo muito instalado no Foundry), régua ao arrastar (Drag Ruler), música/ambiente (Alchemy).
-- **Pendências abertas: P2** (atributo sugerido por aptidão) e **P3** (dano de queda “impacto” → Contundente), com o provisório já no TTS. Adiados pelo autor: magias (tipos Mahi/Logi/Centi), Investigação e Exploração, Uso de Classes, Cidades.
+- **D38**: nenhuma aptidão é vinculada a atributo (o teste pergunta). **D39**: queda é Contundente. **Pendência aberta: P4** — revisar com o autor como Absorção e Resistência Geral funcionam (o entendimento atual do TTS pode estar errado). Adiados pelo autor: magias (tipos Mahi/Logi/Centi), Investigação e Exploração, Uso de Classes, Cidades.
 
 - **Melhorias do VTT** (pedido do autor: ficar “fluido e completo como Roll20/Foundry”, mantendo o visual atual refinado). Plano em 4 pacotes, nesta ordem:
   1. ✅ Mapa e tokens: cenas, tamanhos, menu do token, ícones de condição, seleção múltipla, ping, desfazer.
@@ -87,7 +87,7 @@ python tools/montar_apk.py     # app Android → dist/omni.apk
   3. ✅ Mestre × jogador e névoa: papéis, donos, ocultos, sussurros, rolagens secretas, névoa (servidor filtra por jogador).
   4. Fluxo de jogo: ✅ dados animados, ✅ música, ✅ barra de ações rápidas (com a aba Ações). Falta: turno ativo destacado, diário/handouts.
 - **Biblioteca + gerador de imagens local** (2026-11-24, pedido do autor): aba Biblioteca (todos) com Criação de token; aba Gerador de imagens (mestre) com 3 modos calibrados; ComfyUI instalado em `C:\Users\caean\Omni-Gerador` (RTX 3060 12 GB, 16 GB RAM). Testado de verdade: SDXL ~10 s por imagem (1ª ~30 s); Qwen com 2 personagens + cenário ~3,3 min (1ª da sessão ~13,5 min: 16 GB de RAM não comportam o Qwen 12,8 GB + leitor 9,4 GB juntos, o Windows usa o disco). Personagens saem fiéis às ilustrações.
-- **Ficha nova + aba Ações + atalhos** (2026-12-08, pedido do autor: ficha “de aplicativo”, rolagens do livro automatizadas, atalhos por personagem): ver `system/acoes.js`. Pendências P2/P3 abertas.
+- **Ficha nova + aba Ações + atalhos** (2026-12-08, pedido do autor: ficha “de aplicativo”, rolagens do livro automatizadas, atalhos por personagem): ver `system/acoes.js`. P2/P3 decididas (D38/D39).
 - **App no PC e no Android** (2026-12-08, pedido do autor: “criar e controlar mesas de onde estiver, com qualquer dispositivo”): tela Mesas, chave do servidor, PWA, layout de celular (barra Mapa/Fichas/Registro), APK montado e assinado (48 KB; não testado num aparelho real ainda). O PC do autor tem Tailscale ativo (o celular dele está na mesma rede Tailscale) — é o caminho recomendado para acesso de fora.
 - **D37** (era P1): zona → blocos usa sempre o limite de cima (C 0, D 1, L 3, ML 7, EL 15). A ferramenta de área tem o tamanho em zona (`fixedArea` em `ui/layers.js`) ou livre.
 

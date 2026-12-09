@@ -246,7 +246,7 @@ Não é possível utilizar um ataque em um alvo atrás de uma cobertura completa
 
 ### Dano por Queda
 
-O cálculo do dano por queda é feito da seguinte forma, considera-se que até 2m nenhum dano por queda é obtido, após isso, para cada 1 m o personagem sofre 1 ponto de dano do tipo impacto.
+O cálculo do dano por queda é feito da seguinte forma, considera-se que até 2m nenhum dano por queda é obtido, após isso, para cada 1 m o personagem sofre 1 ponto de dano **Contundente**.
 
 A absorção de dano funciona normalmente para dano de queda, além disso o personagem pode realizar um teste de **Destreza** (Fortitude), cuja dificuldade é 6, para cada sucesso, o dano é mitigado em 2, o jogador pode escolher diminuir a ND do teste em 1 quantas vezes, para cada vez que isso ocorrer, um sucesso mitiga o dano recebido em mais 1.
 

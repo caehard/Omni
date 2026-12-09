@@ -2,7 +2,7 @@
 import { CONFIG } from '../system/config.js';
 import { prepareDerived, aptidaoLabel } from '../system/actor.js';
 import { applyDamage, deathRoll, spendAction } from '../system/combat.js';
-import { aptIndexPorId, atributoSugerido, danoQueda, mitigacaoQueda, resultadoCabeca, margemDesarme, textoDesarme, contextoDaAcao, acharAcao } from '../system/acoes.js';
+import { aptIndexPorId, danoQueda, mitigacaoQueda, resultadoCabeca, margemDesarme, textoDesarme, contextoDaAcao, acharAcao } from '../system/acoes.js';
 import { state, local, scene, update, getActor, ownsActor } from '../core/store.js';
 import { blockDistance, zoneForBlocks } from './board.js';
 import { makeWindow, esc, toast } from './dom.js';
@@ -42,7 +42,7 @@ export function executarAcao(actorId, id) {
     case 'conjurar': return cast(actor, +a1);
     case 'apt': {
       const ap = s.aptidoes[+a1];
-      return openRollDialog(actor.id, { attr: atributoSugerido(ap?.id), aptIndex: +a1, titulo: `Teste de ${ap ? aptidaoLabel(ap) : 'aptidão'}` });
+      return openRollDialog(actor.id, { attr: '', aptIndex: +a1, titulo: `Teste de ${ap ? aptidaoLabel(ap) : 'aptidão'}` });
     }
     case 'attr': return openRollDialog(actor.id, { attr: a1 });
     case 'custom': {

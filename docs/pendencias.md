@@ -43,15 +43,16 @@ Este arquivo registra as **decisões já tomadas** sobre contradições do livro
 | D35 | Catálogo | Arcabuz, Mosquete e Revólver em Incomum; Machadinha no lugar do Machado de Guerra comum; “Pike” → Pique | 2.5 |
 | D36 | Ficha | Campo explícito de Atributo de Determinação (Raciocínio/Instinto) | Ficha |
 | D37 | Zona → blocos (era P1) | Sempre o **limite de cima** da zona: C = 0, D = 1, L = 3, ML = 7, EL = 15 blocos de distância. Área de diâmetro Longe: pontas a 3 blocos (4 blocos de ponta a ponta). No TTS, a ferramenta de área tem o tamanho em zona (círculo/quadrado centrados e alinhados aos blocos; cone e linha a partir do bloco clicado) ou livre | Apêndice 4.1, cap. 7, TTS |
+| D38 | Aptidão × atributo (era P2) | **Nenhuma aptidão é vinculada a um atributo**: a cada teste o jogador escolhe o atributo. No TTS, o teste de aptidão abre o diálogo com o atributo em branco e só rola depois da escolha | 2.2, TTS |
+| D39 | Dano de queda (era P3) | O dano de queda é **Contundente** (“impacto” no texto do livro = Contundente) | 2.3 |
 
 ## ❓ Pendências
 
-Abertas pela automação da ficha (aba Ações); o TTS já usa a opção marcada como provisória até o autor decidir.
+O TTS usa o que está em “Provisório” até o autor decidir.
 
 | # | Tema | Dúvida | Opções | Provisório no TTS |
 |---|---|---|---|---|
-| P2 | Atributo de cada aptidão | O livro não prende aptidão a atributo (o jogador escolhe). Para os botões de teste da aba Ações é preciso um padrão | **A)** manter um atributo sugerido por aptidão (editável no diálogo de rolagem) · **B)** o botão sempre pergunta o atributo · **C)** o autor define uma tabela oficial no livro | **A**: campo `atributoSugerido` em `data/aptidoes.json` (ex.: Percepção → Instinto, Furtividade → Destreza, Esportes → Força); aptidões mágicas → Potência |
-| P3 | Tipo do dano de queda | 2.3 diz “dano do tipo impacto”, mas “Impacto” não é um tipo de dano (é atributo da arma) | **A)** Contundente · **B)** dano “puro” (ignora Absorção, só Resistência Geral) · **C)** criar o tipo Impacto | **A**: Contundente (Absorção física e contundente se aplicam) |
+| P4 | Absorção × Resistência Geral | O autor apontou que o entendimento do TTS sobre como Absorção e Resistência Geral funcionam pode estar errado (afeta dano em geral, queda e bloqueio) | Em revisão com o autor | Dano final = dano − Resistência Geral − Absorção do tipo (D6/D29) |
 
 ### Adiado pelo autor
 - Magias (“Pacotes > Magias”; tipos Mahi, Logi e Centi).

@@ -14,7 +14,7 @@ import { initHistory, undo, redo, checkpoint } from '../js/core/history.js';
 import { blockDistance } from '../js/ui/board.js';
 import { traduzir, mencoes, trocarMencoes, montarPedido } from '../js/system/prompt.js';
 import { desenharToken } from '../js/ui/token-maker.js';
-import { danoQueda, mitigacaoQueda, resultadoCabeca, margemDesarme, atalhosPadrao, atalhosDoPersonagem, listarAcoes, acharAcao, contextoDaAcao, atributoSugerido } from '../js/system/acoes.js';
+import { danoQueda, mitigacaoQueda, resultadoCabeca, margemDesarme, atalhosPadrao, atalhosDoPersonagem, listarAcoes, acharAcao, contextoDaAcao } from '../js/system/acoes.js';
 import { autoPenalties, contextoDaAptidao } from '../js/system/actor.js';
 
 const results = [];
@@ -416,8 +416,7 @@ eq('distância: token 4×4 até 2 blocos à direita', blockDistance({ x: 0, y: 0
   eq('desarme: Antidesarme 3 impede', margemDesarme(comAnti(3)), Infinity);
   eq('contexto: bloqueio e esquiva são reação', [contextoDaAcao('bloqueio:0'), contextoDaAcao('esquiva')], [['reacao'], ['reacao']]);
   eq('contexto: variações do ataque são ataque', contextoDaAcao('ataque:1:preciso'), ['ataque']);
-  eq('aptidão mágica sugere Potência', atributoSugerido(CONFIG.aptidoes.magicas[0].id), 'potencia');
-  eq('Percepção sugere Instinto', atributoSugerido('percepcao'), 'instinto');
+  eq('D38: nenhuma aptidão tem atributo padrão', Object.values(CONFIG.aptidaoById).some(a => 'atributoSugerido' in a), false);
 
   const g = createActor({ system: { dominios: { fortitude: 2, resiliencia: 1, mental: 1, controle: 0 } } });
   g.system.armas = [{ nome: 'Espada', atributo: 'forca', impacto: 2, bloqueio: 0, dano: 'cortante', aptIndex: '' },
